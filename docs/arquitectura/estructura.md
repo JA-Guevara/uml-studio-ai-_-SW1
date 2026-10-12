@@ -67,14 +67,18 @@ templates/, static/ ni tests/ de la raíz.
 
 ## Autenticación
 
-autenticacion/ conserva apps.py, models.py, urls.py y migrations/.
-domain/ contiene reglas_registro.py y errors.py.
-application/ports/ contiene repositorio_usuarios.py y proveedor_identidad.py.
-application/use_cases/ contiene registrar_usuario, iniciar_sesion, cerrar_sesion,
-iniciar_sesion_social y gestionar_perfil.
-features/ separa las entradas web de cada acción.
-infrastructure/persistence/ contiene managers, modelos y repositorio.
-infrastructure/identity/google.py implementará el proveedor externo.
-templates/autenticacion/ y tests/ completan el módulo.
-Los archivos nuevos son marcadores, no una autenticación implementada.
-models.py importará Usuario y CuentaExterna cuando esas clases existan.
+Sigue la estructura 13.2 de la documentación (ADR-001), aplicada por A0 en la Ola 0.
+
+autenticacion/ conserva apps.py, models.py, urls.py, admin.py y migrations/.
+domain/ contiene errores.py, reglas_registro.py y reglas_acceso.py; Python puro, sin Django.
+features/<caso>/ agrupa el caso de uso completo: services.py, forms.py, views.py y urls.py.
+Casos de uso: registrar_usuario, iniciar_sesion, cerrar_sesion, iniciar_sesion_social
+y gestionar_perfil (estos dos últimos aún marcadores; fuera del alcance de PAQ-01).
+infrastructure/models/ contiene usuario.py y managers.py (ADR-002).
+infrastructure/intentos_acceso.py cuenta fallos de acceso en caché (ADR-003).
+infrastructure/identidad_google.py quedó como marcador para la iteración con Google.
+No existe application/; los puertos y casos de uso previos se retiraron en T0.2.
+templates/autenticacion/ y static/autenticacion/ contienen las plantillas y estilos de acceso.
+tests/ contiene conftest.py con las fixtures del contrato y los archivos test_*.py por caso.
+models.py reexporta Usuario para que Django descubra el modelo; AUTH_USER_MODEL ya está
+definido en settings/base.py.
