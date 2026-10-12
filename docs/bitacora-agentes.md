@@ -50,3 +50,10 @@ Solo agregar entradas al final. Formato:
 - Pruebas: pytest test_reglas_registro.py → 10 passed; lint-imports → Contracts: 2 kept, 0 broken.
 - Decisiones o dudas: validar_nombre lanza DatosRegistroInvalidos con mensaje de longitud; el nombre del error de confirmación usa el texto exacto del contrato.
 - Siguiente paso: A2 consume normalizar_correo/normalizar_nombre en el manager (T2.1).
+
+## 2026-10-12 · A2 Persistencia · T2.1–T2.3
+- Archivos: infrastructure/models/{usuario,managers,__init__}.py, models.py, admin.py, migrations/0001_initial.py, config/settings/{base,dev,prod}.py, pyproject.toml, docs/autenticacion/modelo-usuario.md, ADR-002.
+- Qué se hizo: Usuario(AbstractBaseUser, PermissionsMixin) con id UUID, columna activo y tabla autenticacion_usuario; UsuarioManager con create_user/create_superuser/get_by_natural_key/existe_correo usando las reglas del dominio; admin con UsuarioCreationForm/UsuarioChangeForm; AUTH_USER_MODEL, LOGIN_URL, LOGIN_REDIRECT_URL, LOGOUT_REDIRECT_URL, SESSION_COOKIE_AGE=8h y MinimumLengthValidator min_length=8; CACHES LocMem en dev y Redis en prod; redis>=5,<9 en dependencies.
+- Pruebas: manage.py shell imprime autenticacion_usuario; manage.py check → 0 issues; migrate OK; create_superuser 'admin@uagrm.edu.bo' con id UUID; makemigrations --check → No changes detected; ruff check . → All checks passed.
+- Decisiones o dudas: db.sqlite3 no existía, no hizo falta avisar ni borrar; el superusuario de prueba usa la contraseña del contrato de pruebas.
+- Siguiente paso: A5 interfaz (T5.1/T5.2) en la Ola 1.

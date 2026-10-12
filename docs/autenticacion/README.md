@@ -7,7 +7,7 @@ Trazabilidad entre el análisis (documentación v3) y el código. Cada agente ac
 | CU01 | RegistroUI | registro.html + RegistroForm | `templates/autenticacion/registro.html` | test_registro.py | Pendiente |
 | CU01 | RegistroView | RegistroView.get / post | `features/registrar_usuario/views.py` | test_registro.py | Pendiente |
 | CU01 | RegistroCtr | RegistrarUsuarioService | `features/registrar_usuario/services.py` | test_registro.py | Pendiente |
-| CU01 | Usuario | Usuario + UsuarioManager | `infrastructure/models/usuario.py` | test_registro.py | Pendiente |
+| CU01 | Usuario | Usuario + UsuarioManager | `infrastructure/models/usuario.py` | test_registro.py | Hecho |
 | CU02 | LoginUI | login.html + LoginForm | `templates/autenticacion/login.html` | test_login.py | Pendiente |
 | CU02 | AutenticacionView | AutenticacionView.get / post | `features/iniciar_sesion/views.py` | test_login.py | Pendiente |
 | CU02 | AutenticacionCtr | AutenticacionService | `features/iniciar_sesion/services.py` | test_login.py | Pendiente |
