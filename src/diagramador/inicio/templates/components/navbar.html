@@ -1,1 +1,13 @@
-<nav><a href="{% url 'inicio:inicio' %}">Inicio</a></nav>
+<nav class="navbar" aria-label="Principal">
+  <a class="navbar__inicio" href="{% url 'inicio:inicio' %}">Inicio</a>
+  {% if user.is_authenticated %}
+    <span class="navbar__usuario">Hola, {{ user.nombre }}</span>
+    <form method="post" action="{% url 'autenticacion:cerrar_sesion' %}" class="navbar__salir">
+      {% csrf_token %}
+      <button type="submit" class="boton boton--secundario">Cerrar sesión</button>
+    </form>
+  {% else %}
+    <a class="boton boton--secundario" href="{% url 'autenticacion:iniciar_sesion' %}">Iniciar sesión</a>
+    <a class="boton" href="{% url 'autenticacion:registrar_usuario' %}">Crear cuenta</a>
+  {% endif %}
+</nav>

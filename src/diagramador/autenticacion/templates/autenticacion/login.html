@@ -1,1 +1,20 @@
-Plantilla de inicio de sesión; pendiente de implementación.
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Iniciar sesión · Diagramador UML{% endblock %}
+{% block head_extra %}
+  <link rel="stylesheet" href="{% static 'autenticacion/css/autenticacion.css' %}">
+{% endblock %}
+{% block content %}
+  <section class="tarjeta-acceso">
+    <h1>Iniciar sesión</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "components/errores_formulario.html" %}
+      {% include "components/campo.html" with campo=form.correo %}
+      {% include "components/campo.html" with campo=form.password %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="boton">Iniciar sesión</button>
+    </form>
+    <p>¿No tienes cuenta? <a href="{% url 'autenticacion:registrar_usuario' %}">Crea una</a>.</p>
+  </section>
+{% endblock %}
