@@ -57,3 +57,10 @@ Solo agregar entradas al final. Formato:
 - Pruebas: manage.py shell imprime autenticacion_usuario; manage.py check → 0 issues; migrate OK; create_superuser 'admin@uagrm.edu.bo' con id UUID; makemigrations --check → No changes detected; ruff check . → All checks passed.
 - Decisiones o dudas: db.sqlite3 no existía, no hizo falta avisar ni borrar; el superusuario de prueba usa la contraseña del contrato de pruebas.
 - Siguiente paso: A5 interfaz (T5.1/T5.2) en la Ola 1.
+
+## 2026-10-12 · A5 Interfaz · T5.1–T5.2
+- Archivos: inicio/templates/{base.html,components/{navbar,campo,errores_formulario,mensajes}.html,inicio/inicio.html}, inicio/static/css/global.css, autenticacion/templates/autenticacion/{registro,login}.html, autenticacion/static/autenticacion/css/autenticacion.css, docs/autenticacion/interfaz.md.
+- Qué se hizo: base.html legible con head_extra y main#contenido; navbar con/sin sesión (logout por POST con CSRF); componentes campo y errores_formulario; mensajes con clase por tags; inicio con botones de acceso o saludo; variables CSS, .boton, .campo, .mensaje--*, :focus-visible; tarjeta-acceso de registro/login; plantillas con los contextos de contrato (form, next) y novalidate.
+- Pruebas: cliente de prueba con ROOT_URLCONF temporal (nombres de contrato): GET / → 200, botones presentes, id=contenido, sin cerrar_sesion en anónima; render de registro.html con label id_nombre y login.html con id_correo + next oculto.
+- Decisiones o dudas: como las rutas de contrato aún no existen (A3/A4 en Ola 2), la verificación de páginas completas se delega a test_registro/test_login y a A6; en la rama de A5 se usó un conf temporal solo para la comprobación.
+- Siguiente paso: Ola 2 — A3 registro y A4 sesión; A5 queda mergeada como parte de la Ola 1.

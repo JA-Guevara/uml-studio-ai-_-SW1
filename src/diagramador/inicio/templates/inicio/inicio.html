@@ -1,3 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Inicio · Diagramador UML{% endblock %}
-{% block content %}<h1>Diagramador UML colaborativo</h1><p>Diseño de clases, colaboración y generación de código.</p><p>Los módulos están en preparación.</p>{% endblock %}
+{% block content %}
+  <h1>Diagramador UML colaborativo</h1>
+  <p>Diseño de clases, colaboración en tiempo real y generación de código.</p>
+  {% if user.is_authenticated %}
+    <p class="saludo">Hola de nuevo, {{ user.nombre }}.</p>
+  {% else %}
+    <p>Para diseñar tus diagramas necesitas una cuenta.</p>
+    <p>
+      <a class="boton" href="{% url 'autenticacion:registrar_usuario' %}">Crear cuenta</a>
+      <a class="boton boton--secundario" href="{% url 'autenticacion:iniciar_sesion' %}">Iniciar sesión</a>
+    </p>
+  {% endif %}
+{% endblock %}
