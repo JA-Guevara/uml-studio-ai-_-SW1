@@ -52,10 +52,15 @@ TEMPLATES = [{
 }]
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+AUTH_USER_MODEL = "autenticacion.Usuario"
+LOGIN_URL = "autenticacion:iniciar_sesion"
+LOGIN_REDIRECT_URL = "inicio:inicio"
+LOGOUT_REDIRECT_URL = "autenticacion:iniciar_sesion"
+SESSION_COOKIE_AGE = 60 * 60 * 8
 LANGUAGE_CODE = "es"
 TIME_ZONE = "America/La_Paz"
 USE_I18N = True
@@ -69,4 +74,3 @@ CHANNEL_LAYERS = {
         "CONFIG": {"hosts": [os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")]},
     }
 }
-# Configurar AUTH_USER_MODEL cuando se implemente autenticacion.Usuario, antes de migrate.

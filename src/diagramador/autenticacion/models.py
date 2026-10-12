@@ -1,1 +1,3 @@
-"""Importar aquí los modelos ORM de infrastructure.persistence.models cuando existan."""
+from .infrastructure.models import Usuario  # noqa: F401
+
+__all__ = ["Usuario"]
