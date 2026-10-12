@@ -43,3 +43,10 @@ Solo agregar entradas al final. Formato:
 - Pruebas: no aplica (documentación).
 - Decisiones o dudas: ninguna.
 - Siguiente paso: Ola 1 — A1 dominio, A2 persistencia e A5 interfaz en paralelo.
+
+## 2026-10-12 · A1 Dominio · T1.1
+- Archivos: domain/errores.py, domain/reglas_registro.py, domain/reglas_acceso.py, tests/test_reglas_registro.py, docs/autenticacion/README.md.
+- Qué se hizo: cinco clases de error (ErrorAutenticacion, DatosRegistroInvalidos, CorreoYaRegistrado, CredencialesInvalidas, AccesoBloqueado); normalizar/validar nombre y correo; debe_bloquearse con MAX_INTENTOS_FALLIDOS=5 y MINUTOS_BLOQUEO=15; textos de contrato exactos en los mensajes.
+- Pruebas: pytest test_reglas_registro.py → 10 passed; lint-imports → Contracts: 2 kept, 0 broken.
+- Decisiones o dudas: validar_nombre lanza DatosRegistroInvalidos con mensaje de longitud; el nombre del error de confirmación usa el texto exacto del contrato.
+- Siguiente paso: A2 consume normalizar_correo/normalizar_nombre en el manager (T2.1).

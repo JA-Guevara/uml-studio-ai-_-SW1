@@ -16,4 +16,4 @@ Trazabilidad entre el análisis (documentación v3) y el código. Cada agente ac
 | CU02 | AutenticacionView | CerrarSesionView.post | `features/cerrar_sesion/views.py` | test_logout.py | Pendiente |
 | CU02 | AutenticacionCtr | AutenticacionService.cerrar_sesion | `features/iniciar_sesion/services.py` | test_logout.py | Pendiente |
 | CU02 | Sesion | django_session | `django.contrib.sessions` | test_logout.py | Pendiente |
-| — | Reglas de dominio | reglas_registro, reglas_acceso | `domain/` | test_reglas_registro.py | Pendiente |
+| — | Reglas de dominio | reglas_registro, reglas_acceso, errores | `domain/` | test_reglas_registro.py | Hecho |
