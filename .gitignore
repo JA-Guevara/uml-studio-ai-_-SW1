@@ -1,0 +1,13 @@
+venv/
+.env
+.env.*
+!.env.example
+staticfiles/
+__pycache__/
+*.py[cod]
+*.sqlite3
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+*.egg-info/
+.tmp/

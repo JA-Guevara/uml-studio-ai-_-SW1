@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diagramador-uml"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=5.2,<7",
+    "python-dotenv>=1,<2",
+    "dj-database-url>=2,<4",
+    "psycopg[binary]>=3.2,<4",
+    "channels>=4,<5",
+    "channels-redis>=4,<5",
+    "daphne>=4,<5",
+]
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pytest-django>=4,<5", "ruff>=0.9,<1", "import-linter>=2,<3"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["diagramador*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"*" = ["templates/*.html", "templates/**/*.html", "static/**/*", "templates_codigo/**/*"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "diagramador.config.settings.dev"
+python_files = ["test_*.py"]
+norecursedirs = ["venv", "staticfiles"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = ["venv", "staticfiles", "migrations", ".tmp"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.importlinter]
+root_packages = ["diagramador"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Dominio sin Django ni infraestructura"
+type = "forbidden"
+source_modules = ["diagramador.autenticacion.domain", "diagramador.diagramas.domain", "diagramador.colaboracion.domain", "diagramador.asistente_ia.domain", "diagramador.intercambio_xmi.domain", "diagramador.generacion.domain", "diagramador.bitacora.domain"]
+forbidden_modules = ["django", "channels", "diagramador.config", "diagramador.autenticacion.infrastructure", "diagramador.diagramas.infrastructure", "diagramador.colaboracion.infrastructure", "diagramador.asistente_ia.infrastructure", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.infrastructure", "diagramador.bitacora.infrastructure"]
+
+[[tool.importlinter.contracts]]
+name = "Utilidades técnicas sin negocio"
+type = "forbidden"
+source_modules = ["diagramador.config.utils"]
+forbidden_modules = ["diagramador.inicio", "diagramador.autenticacion", "diagramador.diagramas", "diagramador.colaboracion", "diagramador.asistente_ia", "diagramador.intercambio_xmi", "diagramador.generacion", "diagramador.bitacora"]

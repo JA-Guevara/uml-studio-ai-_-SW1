@@ -1,0 +1,5 @@
+{% if messages %}
+<section aria-label="Mensajes">
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+</section>
+{% endif %}

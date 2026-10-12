@@ -1,0 +1,3 @@
+{% load static %}
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}Diagramador UML{% endblock %}</title><link rel="stylesheet" href="{% static 'css/global.css' %}"></head><body>{% include "components/navbar.html" %}<main>{% include "components/mensajes.html" %}{% block content %}{% endblock %}</main></body></html>
