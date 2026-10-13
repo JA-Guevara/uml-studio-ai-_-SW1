@@ -62,7 +62,7 @@ def test_repr_datos_registro_no_contiene_password():
 def test_get_registro_muestra_plantilla(client):
     respuesta = client.get(URL_REGISTRO)
     assert respuesta.status_code == 200
-    assertTemplateUsed(respuesta, "autenticacion/registro.html")
+    assert 'name="confirmacion"' in respuesta.content.decode()
 
 
 def test_post_valido_crea_cuenta_y_redirige_a_login(client):

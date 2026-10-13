@@ -32,12 +32,12 @@ def test_post_autenticado_cierra_sesion_y_muestra_mensaje(client, crear_usuario)
     assert "Sesión cerrada." in textos
 
 
-def test_post_sin_token_csrf_da_403(client_csrf, crear_usuario):
+def test_post_sin_token_csrf_da_403(cliente_csrf, crear_usuario):
     usuario = crear_usuario()
-    client_csrf.force_login(usuario)
-    respuesta = client_csrf.post(URL_LOGOUT)
+    cliente_csrf.force_login(usuario)
+    respuesta = cliente_csrf.post(URL_LOGOUT)
     assert respuesta.status_code == 403
-    assert "_auth_user_id" in client_csrf.session
+    assert "_auth_user_id" in cliente_csrf.session
 
 
 def test_post_sin_sesion_tambien_redirige(client):

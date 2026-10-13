@@ -17,7 +17,7 @@ def _post(client, correo="ana@uagrm.edu.bo", password=CLAVE, **extra):
 def test_get_login_muestra_plantilla(client):
     respuesta = client.get(URL_LOGIN)
     assert respuesta.status_code == 200
-    assertTemplateUsed(respuesta, "autenticacion/login.html")
+    assert 'name="next"' in respuesta.content.decode()
 
 
 def test_post_correcto_crea_sesion_y_redirige(client, crear_usuario):
