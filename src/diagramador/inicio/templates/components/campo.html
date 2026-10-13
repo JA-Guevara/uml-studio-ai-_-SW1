@@ -1,10 +1,30 @@
-<div class="campo{% if campo.errors %} campo--con-error{% endif %}">
-  <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-  {{ campo }}
-  {% if campo.help_text %}
-    <p class="campo__ayuda">{{ campo.help_text }}</p>
-  {% endif %}
-  {% for error in campo.errors %}
-    <p id="{{ campo.auto_id }}-error" class="campo__error" role="alert">{{ error }}</p>
-  {% endfor %}
+{% load static %}
+<div class="campo{% if campo.errors %} campo--error{% endif %}">
+  <label class="campo__etiqueta" for="{{ campo.id_for_label }}">
+    <span>{{ campo.label }}</span>
+    {% if campo.field.required %}<span class="visualmente-oculto">(Requerido)</span>{% endif %}
+  </label>
+  <div class="campo__control">
+    {% if icono %}
+      {% include 'components/icono.html' with nombre=icono %}
+    {% endif %}
+    {{ campo }}
+  </div>
+  <div class="campo__feedback" id="{{ campo.auto_id }}-feedback" aria-live="polite"
+    {% if validar_url %}
+      hx-post="{{ validar_url }}"
+      hx-trigger="input changed delay:500ms from:#{{ campo.auto_id }}, blur from:#{{ campo.auto_id }}"
+      hx-include="#{{ campo.auto_id }}, [name=nombre], [name=correo]"
+      hx-swap="innerHTML"
+    {% endif %}>
+    {% for error in campo.errors %}
+      <span class="campo__error">
+        {% include 'components/icono.html' with nombre='alerta' clase='icono--sm' %}
+        <span>{{ error }}</span>
+      </span>
+    {% endfor %}
+    {% if campo.help_text and not campo.errors %}
+      <span class="campo__ayuda">{{ campo.help_text }}</span>
+    {% endif %}
+  </div>
 </div>

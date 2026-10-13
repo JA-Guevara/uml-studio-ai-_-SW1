@@ -1,20 +1,63 @@
-{% extends "base.html" %}
+{% extends 'layouts/acceso.html' %}
 {% load static %}
+
 {% block title %}Crear cuenta · Diagramador UML{% endblock %}
-{% block head_extra %}
-  <link rel="stylesheet" href="{% static 'autenticacion/css/autenticacion.css' %}">
+{% block tarjeta_id %}t-registro{% endblock %}
+
+{% block panel_titulo %}
+  <h2>Crea tu cuenta y <span>empieza a diagramar.</span></h2>
 {% endblock %}
-{% block content %}
-  <section class="tarjeta-acceso">
-    <h1>Crear cuenta</h1>
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% include "components/campo.html" with campo=form.nombre %}
-      {% include "components/campo.html" with campo=form.correo %}
-      {% include "components/campo.html" with campo=form.password %}
-      {% include "components/campo.html" with campo=form.confirmacion %}
-      <button type="submit" class="boton">Crear cuenta</button>
-    </form>
-    <p>¿Ya tienes cuenta? <a href="{% url 'autenticacion:iniciar_sesion' %}">Inicia sesión</a>.</p>
-  </section>
+
+{% block panel_puntos %}
+  <ul class="acceso__puntos">
+    <li>
+      {% include 'components/icono.html' with nombre='check' clase='' %}
+      <span><strong>Gratis para tu equipo</strong>Invita colaboradores como editor o lector en tiempo real.</span>
+    </li>
+    <li>
+      {% include 'components/icono.html' with nombre='check' clase='' %}
+      <span><strong>Tus datos protegidos</strong>Contraseñas seguras con PBKDF2 y sesiones protegidas con CSRF.</span>
+    </li>
+  </ul>
+{% endblock %}
+
+{% block tarjeta %}
+  <div class="tarjeta-acceso__cabecera">
+    <h1 id="t-registro">Crear cuenta</h1>
+    <p>Te pedimos solo lo necesario para empezar.</p>
+  </div>
+
+  {% include 'components/errores_formulario.html' %}
+
+  {% url 'autenticacion:validar_campo_registro' 'nombre' as url_nombre %}
+  {% url 'autenticacion:validar_campo_registro' 'correo' as url_correo %}
+
+  <form method="post" novalidate x-data="formularioEnvio()" @submit="enviando = true">
+    {% csrf_token %}
+
+    {% include 'components/campo.html' with campo=form.nombre icono='usuario' validar_url=url_nombre %}
+    {% include 'components/campo.html' with campo=form.correo icono='correo' validar_url=url_correo %}
+
+    <div x-data="coincidenciaPassword()" @input="leer($event)">
+      {% include 'components/campo_password.html' with campo=form.password fortaleza=True %}
+      {% include 'components/campo_password.html' with campo=form.confirmacion fortaleza=False %}
+
+      <div class="campo__feedback" style="margin-top:-8px; margin-bottom:8px;">
+        <span class="campo__error" x-show="estado === 'error'" x-cloak>
+          {% include 'components/icono.html' with nombre='alerta' clase='icono--sm' %}
+          <span>Las contraseñas no coinciden.</span>
+        </span>
+        <span class="campo__ok" x-show="estado === 'ok'" x-cloak>
+          {% include 'components/icono.html' with nombre='check' clase='icono--sm' %}
+          <span>Coinciden</span>
+        </span>
+      </div>
+    </div>
+
+    {% include 'components/boton_enviar.html' with texto='Crear cuenta' texto_enviando='Creando cuenta…' %}
+  </form>
+
+  <p class="tarjeta-acceso__pie">
+    ¿Ya tienes cuenta? <a href="{% url 'autenticacion:iniciar_sesion' %}">Inicia sesión</a>
+  </p>
 {% endblock %}

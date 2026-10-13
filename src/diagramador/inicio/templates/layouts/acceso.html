@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="{% static 'autenticacion/css/autenticacion.css' %}">
+{% endblock %}
+
+{% block scripts %}
+  <script defer src="{% static 'autenticacion/js/acceso.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="acceso">
+  <aside class="acceso__panel">
+    {% block panel_titulo %}{% endblock %}
+    {% block panel_puntos %}{% endblock %}
+    {% block panel_extra %}{% endblock %}
+  </aside>
+  <div class="acceso__lado">
+    <section class="tarjeta-acceso" aria-labelledby="{% block tarjeta_id %}t-acceso{% endblock %}">
+      {% block tarjeta %}{% endblock %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+<button class="boton boton--bloque boton--grande" type="submit" :disabled="enviando" :aria-busy="enviando">
+  <span class="spinner" x-show="enviando" x-cloak aria-hidden="true"></span>
+  <span x-text="enviando ? '{{ texto_enviando|default:'Procesando…' }}' : '{{ texto|default:'Enviar' }}'">{{ texto|default:'Enviar' }}</span>
+</button>

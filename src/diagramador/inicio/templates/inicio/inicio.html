@@ -1,15 +1,140 @@
-{% extends "base.html" %}
-{% block title %}Inicio · Diagramador UML{% endblock %}
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Diagramador de Diagramas de Clases UML 2.5 · Inicio{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="{% static 'inicio/css/inicio.css' %}">
+{% endblock %}
+
 {% block content %}
-  <h1>Diagramador UML colaborativo</h1>
-  <p>Diseño de clases, colaboración en tiempo real y generación de código.</p>
-  {% if user.is_authenticated %}
-    <p class="saludo">Hola de nuevo, {{ user.nombre }}.</p>
-  {% else %}
-    <p>Para diseñar tus diagramas necesitas una cuenta.</p>
-    <p>
-      <a class="boton" href="{% url 'autenticacion:registrar_usuario' %}">Crear cuenta</a>
-      <a class="boton boton--secundario" href="{% url 'autenticacion:iniciar_sesion' %}">Iniciar sesión</a>
-    </p>
-  {% endif %}
+{% if user.is_authenticated %}
+  <div class="contenedor">
+    <div class="bienvenida">
+      <div>
+        <span class="etiqueta">Tu espacio de trabajo</span>
+        <h1>Hola, {{ user.nombre|default:user.correo }}</h1>
+        <p>Tu cuenta está activa. El módulo de modelado interactivo y canvas UML se activará en PAQ-02.</p>
+      </div>
+      <button class="boton" type="button" aria-disabled="true" title="Disponible con el módulo Diagramas">
+        {% include 'components/icono.html' with nombre='mas' clase='' %}
+        <span>Nuevo diagrama</span>
+      </button>
+    </div>
+
+    <div class="atajos">
+      <a class="atajo" href="#" aria-disabled="true">
+        <span class="funcion__icono">
+          {% include 'components/icono.html' with nombre='diagrama' clase='' %}
+        </span>
+        <div>
+          <strong>Nuevo diagrama <span class="pronto">Pronto</span></strong>
+          <p>Empieza un diagrama de clases vacío o desde plantilla.</p>
+        </div>
+      </a>
+      <a class="atajo" href="#" aria-disabled="true">
+        <span class="funcion__icono">
+          {% include 'components/icono.html' with nombre='subir' clase='' %}
+        </span>
+        <div>
+          <strong>Importar XMI <span class="pronto">Pronto</span></strong>
+          <p>Trae un modelo compatible con Enterprise Architect.</p>
+        </div>
+      </a>
+      <a class="atajo" href="#" aria-disabled="true">
+        <span class="funcion__icono">
+          {% include 'components/icono.html' with nombre='equipo' clase='' %}
+        </span>
+        <div>
+          <strong>Invitaciones <span class="pronto">Pronto</span></strong>
+          <p>Acepta y colabora en diagramas que te compartan.</p>
+        </div>
+      </a>
+    </div>
+
+    <div class="vacio">
+      {% include 'components/icono.html' with nombre='clases' clase='icono--lg' %}
+      <h2>Aún no tienes diagramas creados</h2>
+      <p>Cuando el módulo Diagramas esté listo, aquí verás tus diagramas de clases y los que tus compañeros de equipo compartan contigo.</p>
+    </div>
+  </div>
+{% else %}
+  <section class="heroe">
+    <div class="contenedor heroe__grilla">
+      <div>
+        <span class="insignia"><b>UML 2.5</b>Herramienta CASE colaborativa</span>
+        <h1>Diseña tus clases <em>en equipo</em> y genera el backend en minutos</h1>
+        <p class="heroe__texto">Dibuja diagramas de clases con tu equipo en tiempo real, intercambia modelos con Enterprise Architect y genera un proyecto Spring Boot y una app Flutter desde el mismo diagrama.</p>
+        <div class="heroe__acciones">
+          <a class="boton boton--grande" href="{% url 'autenticacion:registrar_usuario' %}">
+            <span>Crear cuenta gratis</span>
+            {% include 'components/icono.html' with nombre='flecha' clase='' %}
+          </a>
+          <a class="boton boton--secundario boton--grande" href="{% url 'autenticacion:iniciar_sesion' %}">Ya tengo cuenta</a>
+        </div>
+        <div class="heroe__datos">
+          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}Edición simultánea con bloqueo</span>
+          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}XMI compatible con EA</span>
+          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}PostgreSQL listo</span>
+        </div>
+      </div>
+      <div>
+        {% include 'components/ilustracion_uml.html' %}
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion seccion--alterna" id="funciones">
+    <div class="contenedor">
+      <div class="seccion__cabecera">
+        <span class="etiqueta">Funciones</span>
+        <h2>Todo el ciclo, del diagrama al código</h2>
+        <p>Cada módulo responde a un caso de uso del proyecto. El primero ya está listo: tu cuenta segura.</p>
+      </div>
+      <div class="funciones">
+        {% for f in funciones %}
+          <article class="funcion">
+            <span class="funcion__icono">
+              {% include 'components/icono.html' with nombre=f.icono clase='' %}
+            </span>
+            <h3>{{ f.titulo }}</h3>
+            <p>{{ f.texto }}</p>
+            <span class="etiqueta">{{ f.cus }}</span>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="como-funciona">
+    <div class="contenedor">
+      <div class="seccion__cabecera">
+        <span class="etiqueta">Cómo funciona</span>
+        <h2>Tres pasos, un mismo modelo</h2>
+      </div>
+      <div class="pasos">
+        {% for p in pasos %}
+          <div class="paso">
+            <h3>{{ p.titulo }}</h3>
+            <p>{{ p.texto }}</p>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="llamado">
+        <div>
+          <h2>Empieza con tu cuenta</h2>
+          <p>Solo necesitas nombre, correo institucional o personal y una contraseña segura.</p>
+        </div>
+        <a class="boton boton--grande" href="{% url 'autenticacion:registrar_usuario' %}">
+          <span>Crear cuenta</span>
+          {% include 'components/icono.html' with nombre='flecha' clase='' %}
+        </a>
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block pie %}
+  {% include 'components/pie.html' %}
 {% endblock %}

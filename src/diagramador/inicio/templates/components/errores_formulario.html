@@ -1,7 +1,24 @@
+{% load static %}
 {% if form.non_field_errors %}
   <div class="errores" role="alert">
     {% for error in form.non_field_errors %}
-      <p class="errores__mensaje">{{ error }}</p>
+      {% if bloqueado or "15 minutos" in error %}
+        <div class="alerta alerta--aviso">
+          {% include 'components/icono.html' with nombre='reloj' clase='' %}
+          <div>
+            <strong>Demasiados intentos fallidos.</strong>
+            <span>{{ error }}</span>
+          </div>
+        </div>
+      {% else %}
+        <div class="alerta alerta--error">
+          {% include 'components/icono.html' with nombre='alerta' clase='' %}
+          <div>
+            <strong>Error de autenticación.</strong>
+            <span>{{ error }}</span>
+          </div>
+        </div>
+      {% endif %}
     {% endfor %}
   </div>
 {% endif %}

@@ -1,7 +1,27 @@
-{% if messages %}
-<section aria-label="Mensajes">
-  {% for message in messages %}
-    <p class="mensaje mensaje--{{ message.tags }}" role="status">{{ message }}</p>
-  {% endfor %}
-</section>
-{% endif %}
+{% load static %}
+<div class="toasts" aria-live="polite">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="toast toast--{{ message.tags|default:'info' }}"
+           x-data="toast()"
+           x-show="visible"
+           x-transition:enter="toast-entra"
+           x-transition:enter-start="toast-desde"
+           x-transition:leave="toast-entra"
+           x-transition:leave-end="toast-desde"
+           role="status">
+        {% if 'success' in message.tags %}
+          {% include 'components/icono.html' with nombre='check' clase='' %}
+        {% elif 'warning' in message.tags or 'error' in message.tags %}
+          {% include 'components/icono.html' with nombre='alerta' clase='' %}
+        {% else %}
+          {% include 'components/icono.html' with nombre='circulo' clase='' %}
+        {% endif %}
+        <p>{{ message }}</p>
+        <button class="toast__cerrar" type="button" @click="cerrar()" aria-label="Cerrar aviso">
+          {% include 'components/icono.html' with nombre='cerrar' clase='icono--sm' %}
+        </button>
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>

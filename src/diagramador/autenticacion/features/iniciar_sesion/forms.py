@@ -13,13 +13,24 @@ class LoginForm(forms.Form):
         max_length=254,
         label="Correo",
         widget=forms.EmailInput(
-            attrs={"autocomplete": "username", "autofocus": True}
+            attrs={
+                "autocomplete": "username",
+                "autofocus": True,
+                "placeholder": "tu@correo.com",
+                "aria-describedby": "id_correo-feedback",
+            }
         ),
     )
     password = forms.CharField(
         strip=False,
         label="Contraseña",
-        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "current-password",
+                "placeholder": "Tu contraseña",
+                "aria-describedby": "id_password-feedback",
+            }
+        ),
     )
 
     def clean_correo(self) -> str:

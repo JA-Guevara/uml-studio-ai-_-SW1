@@ -1,0 +1,39 @@
+{% load interfaz static %}
+<div class="menu-usuario" x-data="menuUsuario()" @click.outside="abierto=false" @keydown.escape="abierto=false">
+  <button class="menu-usuario__boton" type="button" @click="abierto=!abierto" :aria-expanded="abierto" aria-haspopup="menu" aria-controls="menu-usuario">
+    <span class="avatar" aria-hidden="true">{{ user.nombre|iniciales }}</span>
+    <span class="solo-escritorio">{{ user.nombre|default:user.correo }}</span>
+    {% include 'components/icono.html' with nombre='abajo' clase='icono--sm' %}
+  </button>
+  <div class="menu-usuario__panel" id="menu-usuario" role="menu" x-show="abierto" x-transition.origin.top.right x-cloak>
+    <div class="menu-usuario__cabecera">
+      <strong>{{ user.nombre }}</strong>
+      <span>{{ user.correo }}</span>
+    </div>
+    <a class="menu-usuario__item" role="menuitem" href="#" aria-disabled="true">
+      {% include 'components/icono.html' with nombre='usuario' clase='icono--sm' %}
+      <span>Mi perfil</span><span class="pronto">Pronto</span>
+    </a>
+    <a class="menu-usuario__item" role="menuitem" href="#" aria-disabled="true">
+      {% include 'components/icono.html' with nombre='diagrama' clase='icono--sm' %}
+      <span>Mis diagramas</span><span class="pronto">Pronto</span>
+    </a>
+    <button class="menu-usuario__item" role="menuitem" type="button" @click="temaSiguiente()">
+      {% include 'components/icono.html' with nombre='sol' clase='icono--sm' %}
+      <span>Tema: <span x-text="nombreTema()"></span></span>
+    </button>
+    <form method="post" action="{% url 'autenticacion:cerrar_sesion' %}">
+      {% csrf_token %}
+      <button class="menu-usuario__item menu-usuario__item--peligro" role="menuitem" type="submit">
+        {% include 'components/icono.html' with nombre='salir' clase='icono--sm' %}
+        <span>Cerrar sesión</span>
+      </button>
+    </form>
+  </div>
+  <noscript>
+    <form method="post" action="{% url 'autenticacion:cerrar_sesion' %}" style="display:inline-block;margin-left:8px;">
+      {% csrf_token %}
+      <button class="boton boton--secundario" type="submit">Cerrar sesión</button>
+    </form>
+  </noscript>
+</div>

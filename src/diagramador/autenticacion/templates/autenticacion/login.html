@@ -1,20 +1,73 @@
-{% extends "base.html" %}
+{% extends 'layouts/acceso.html' %}
 {% load static %}
+
 {% block title %}Iniciar sesión · Diagramador UML{% endblock %}
-{% block head_extra %}
-  <link rel="stylesheet" href="{% static 'autenticacion/css/autenticacion.css' %}">
+{% block tarjeta_id %}t-login{% endblock %}
+
+{% block panel_titulo %}
+  <h2>Tu equipo, <span>un mismo diagrama.</span></h2>
 {% endblock %}
-{% block content %}
-  <section class="tarjeta-acceso">
-    <h1>Iniciar sesión</h1>
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% include "components/errores_formulario.html" %}
-      {% include "components/campo.html" with campo=form.correo %}
-      {% include "components/campo.html" with campo=form.password %}
-      <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="boton">Iniciar sesión</button>
-    </form>
-    <p>¿No tienes cuenta? <a href="{% url 'autenticacion:registrar_usuario' %}">Crea una</a>.</p>
-  </section>
+
+{% block panel_puntos %}
+  <ul class="acceso__puntos">
+    <li>
+      {% include 'components/icono.html' with nombre='check' clase='' %}
+      <span><strong>Tiempo real con bloqueo</strong>Nadie pisa la clase que otro está editando.</span>
+    </li>
+    <li>
+      {% include 'components/icono.html' with nombre='check' clase='' %}
+      <span><strong>Interoperable</strong>Exporta a XMI para Enterprise Architect.</span>
+    </li>
+    <li>
+      {% include 'components/icono.html' with nombre='check' clase='' %}
+      <span><strong>Del modelo al código</strong>Spring Boot y Flutter desde tus clases.</span>
+    </li>
+  </ul>
+{% endblock %}
+
+{% block panel_extra %}
+  <div class="acceso__mini">
+    <svg class="uml" viewBox="0 0 330 120" aria-hidden="true">
+      <g transform="translate(8,10)">
+        <rect class="caja" width="120" height="74" rx="7"/>
+        <path class="cabecera" d="M0 7a7 7 0 0 1 7-7h106a7 7 0 0 1 7 7v17H0Z"/>
+        <text class="titulo" x="60" y="16" text-anchor="middle">Usuario</text>
+        <text x="8" y="42">- correo</text>
+        <text x="8" y="58">- nombre</text>
+      </g>
+      <g transform="translate(200,30)">
+        <rect class="caja" width="120" height="74" rx="7"/>
+        <path class="cabecera" d="M0 7a7 7 0 0 1 7-7h106a7 7 0 0 1 7 7v17H0Z"/>
+        <text class="titulo" x="60" y="16" text-anchor="middle">Diagrama</text>
+        <text x="8" y="42">- nombre</text>
+        <text x="8" y="58">- lienzo: JSON</text>
+      </g>
+      <path class="rel" d="M128 50 H164 V70 H200"/>
+      <text class="mult" x="134" y="44">1</text>
+      <text class="mult" x="172" y="86">0..*</text>
+    </svg>
+  </div>
+{% endblock %}
+
+{% block tarjeta %}
+  <div class="tarjeta-acceso__cabecera">
+    <h1 id="t-login">Iniciar sesión</h1>
+    <p>Entra con el correo con el que te registraste.</p>
+  </div>
+
+  {% include 'components/errores_formulario.html' %}
+
+  <form method="post" novalidate x-data="formularioEnvio()" @submit="enviando = true">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+
+    {% include 'components/campo.html' with campo=form.correo icono='correo' %}
+    {% include 'components/campo_password.html' with campo=form.password fortaleza=False %}
+
+    {% include 'components/boton_enviar.html' with texto='Iniciar sesión' texto_enviando='Entrando…' %}
+  </form>
+
+  <p class="tarjeta-acceso__pie">
+    ¿Aún no tienes cuenta? <a href="{% url 'autenticacion:registrar_usuario' %}">Crea una</a>
+  </p>
 {% endblock %}

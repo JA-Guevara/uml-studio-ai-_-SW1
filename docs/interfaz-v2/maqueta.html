@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maqueta Diagramador UML</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* =====================================================================
+   MAQUETA DE REFERENCIA · Diagramador UML · Interfaz v2
+   Cada bloque indica el archivo de Django al que se copia.
+   Layout: lienzo de puntos (como el del editor) como fondo de marca; tarjetas blancas encima.
+   ===================================================================== */
+
+/* === inicio/static/css/global.css · 1. Tokens =========================== */
+:root{
+  --color-fondo:#f3f5fb; --color-superficie:#ffffff; --color-superficie-2:#e9edf8;
+  --color-texto:#131a33; --color-texto-suave:#556080; --color-borde:#d5dbeb; --color-borde-fuerte:#b9c2dc;
+  --color-primario:#3a5bff; --color-primario-hover:#2743e0; --color-primario-suave:#e6ebff; --color-sobre-primario:#ffffff;
+  --color-acento:#ff7a45; --color-acento-suave:#ffe9df;
+  --color-exito:#148a5c; --color-exito-suave:#ddf5ea; --color-error:#d32f45; --color-error-suave:#fde6e9;
+  --color-aviso:#a85f00; --color-aviso-suave:#fff1d6; --color-info:#2b6fd6; --color-info-suave:#e1edfd;
+  --color-panel:#10142b; --color-panel-texto:#e8ebfa; --color-panel-suave:#9aa3c7; --color-panel-borde:#262c52;
+  --sombra-1:0 1px 2px rgb(19 26 51 / .06), 0 6px 20px rgb(19 26 51 / .07);
+  --sombra-2:0 2px 4px rgb(19 26 51 / .08), 0 18px 48px rgb(19 26 51 / .14);
+  --radio:14px; --radio-sm:9px; --radio-pill:999px;
+  --fuente:"Manrope", "Segoe UI", system-ui, sans-serif;
+  --fuente-mono:"JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --puntos:radial-gradient(var(--color-borde) 1.2px, transparent 1.4px) 0 0 / 22px 22px;
+  --ancho:1180px; --alto-navbar:68px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --color-fondo:#0b0f22; --color-superficie:#141a33; --color-superficie-2:#1c2343;
+  --color-texto:#e8ebfa; --color-texto-suave:#9aa3c7; --color-borde:#283057; --color-borde-fuerte:#3a4374;
+  --color-primario:#7d93ff; --color-primario-hover:#9aabff; --color-primario-suave:#1f2856; --color-sobre-primario:#0b0f22;
+  --color-acento:#ff9466; --color-acento-suave:#3a2220;
+  --color-exito:#3ccf91; --color-exito-suave:#12301f; --color-error:#ff6b7f; --color-error-suave:#3a1820;
+  --color-aviso:#ffc163; --color-aviso-suave:#3a2c12; --color-info:#7fb2ff; --color-info-suave:#15284a;
+  --color-panel:#070a19; --color-panel-borde:#1f2549;
+  --sombra-1:0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .3);
+  --sombra-2:0 2px 4px rgb(0 0 0 / .5), 0 18px 48px rgb(0 0 0 / .45);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --color-fondo:#0b0f22; --color-superficie:#141a33; --color-superficie-2:#1c2343;
+  --color-texto:#e8ebfa; --color-texto-suave:#9aa3c7; --color-borde:#283057; --color-borde-fuerte:#3a4374;
+  --color-primario:#7d93ff; --color-primario-hover:#9aabff; --color-primario-suave:#1f2856; --color-sobre-primario:#0b0f22;
+  --color-acento:#ff9466; --color-acento-suave:#3a2220;
+  --color-exito:#3ccf91; --color-exito-suave:#12301f; --color-error:#ff6b7f; --color-error-suave:#3a1820;
+  --color-aviso:#ffc163; --color-aviso-suave:#3a2c12; --color-info:#7fb2ff; --color-info-suave:#15284a;
+  --color-panel:#070a19; --color-panel-borde:#1f2549;
+  --sombra-1:0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .3);
+  --sombra-2:0 2px 4px rgb(0 0 0 / .5), 0 18px 48px rgb(0 0 0 / .45);
+  color-scheme:dark}
+
+/* === global.css · 2. Base ============================================== */
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--color-fondo);color:var(--color-texto);font-family:var(--fuente);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0;letter-spacing:-.02em}
+p{margin:0}
+a{color:var(--color-primario);text-underline-offset:3px}
+img,svg{max-width:100%}
+:focus-visible{outline:3px solid var(--color-primario);outline-offset:2px;border-radius:6px}
+[x-cloak]{display:none!important}
+.contenedor{max-width:var(--ancho);margin-inline:auto;padding-inline:clamp(16px,4vw,32px)}
+.saltar{position:absolute;left:12px;top:-60px;background:var(--color-primario);color:var(--color-sobre-primario);padding:8px 14px;border-radius:var(--radio-sm);z-index:100}
+.saltar:focus{top:12px}
+.icono{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icono--sm{width:16px;height:16px}
+.etiqueta{font-family:var(--fuente-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--color-texto-suave)}
+.visualmente-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* === global.css · 3. Botones =========================================== */
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--radio-sm);border:1.5px solid var(--color-primario);background:var(--color-primario);color:var(--color-sobre-primario);font:inherit;font-weight:700;font-size:.95rem;text-decoration:none;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
+.boton:hover{background:var(--color-primario-hover);border-color:var(--color-primario-hover)}
+.boton:active{transform:translateY(1px)}
+.boton[disabled],.boton[aria-disabled="true"]{opacity:.65;cursor:not-allowed}
+.boton--secundario{background:var(--color-superficie);color:var(--color-texto);border-color:var(--color-borde-fuerte)}
+.boton--secundario:hover{background:var(--color-superficie-2);border-color:var(--color-borde-fuerte)}
+.boton--fantasma{background:transparent;border-color:transparent;color:var(--color-texto)}
+.boton--fantasma:hover{background:var(--color-superficie-2);border-color:transparent}
+.boton--bloque{width:100%}
+.boton--grande{min-height:52px;padding:0 24px;font-size:1rem}
+.spinner{width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:girar .7s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+
+/* === global.css · 4. Campos de formulario (components/campo*.html) ==== */
+.campo{display:grid;gap:6px}
+.campo__etiqueta{font-weight:700;font-size:.9rem;display:flex;justify-content:space-between;gap:8px}
+.campo__control{position:relative;display:flex;align-items:center}
+.campo__control > .icono{position:absolute;left:14px;color:var(--color-texto-suave);pointer-events:none}
+.campo input{width:100%;min-height:48px;padding:0 14px 0 44px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde-fuerte);background:var(--color-superficie);color:var(--color-texto);font:inherit;font-size:.98rem;transition:border-color .15s,box-shadow .15s}
+.campo input::placeholder{color:var(--color-texto-suave);opacity:.8}
+.campo input:hover{border-color:var(--color-texto-suave)}
+.campo input:focus{outline:none;border-color:var(--color-primario);box-shadow:0 0 0 4px var(--color-primario-suave)}
+.campo--con-boton input{padding-right:48px}
+.campo__ojo{position:absolute;right:6px;width:38px;height:38px;display:grid;place-items:center;border:0;background:transparent;color:var(--color-texto-suave);border-radius:8px;cursor:pointer}
+.campo__ojo:hover{background:var(--color-superficie-2);color:var(--color-texto)}
+.campo--error input{border-color:var(--color-error)}
+.campo--error input:focus{box-shadow:0 0 0 4px var(--color-error-suave)}
+.campo--ok input{border-color:var(--color-exito)}
+.campo__estado{position:absolute;right:14px;display:grid;place-items:center}
+.campo--ok .campo__estado{color:var(--color-exito)}
+.campo--error .campo__estado{color:var(--color-error)}
+.campo__feedback{min-height:1.3em;font-size:.84rem;display:grid;gap:2px}
+.campo__error{color:var(--color-error);display:flex;gap:6px;align-items:flex-start}
+.campo__ok{color:var(--color-exito);display:flex;gap:6px;align-items:center}
+.campo__ayuda{color:var(--color-texto-suave)}
+.campo__aviso{color:var(--color-aviso);display:flex;gap:6px;align-items:center;font-size:.84rem}
+.fortaleza{display:grid;gap:6px}
+.fortaleza__barras{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.fortaleza__barras span{height:5px;border-radius:3px;background:var(--color-superficie-2);transition:background .2s}
+.fortaleza[data-nivel="1"] span:nth-child(-n+1){background:var(--color-error)}
+.fortaleza[data-nivel="2"] span:nth-child(-n+2){background:var(--color-aviso)}
+.fortaleza[data-nivel="3"] span:nth-child(-n+3){background:var(--color-info)}
+.fortaleza[data-nivel="4"] span{background:var(--color-exito)}
+.fortaleza__texto{display:flex;justify-content:space-between;font-size:.8rem;color:var(--color-texto-suave)}
+.reglas{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:.82rem}
+.reglas li{display:flex;gap:6px;align-items:center;color:var(--color-texto-suave)}
+.reglas li.cumple{color:var(--color-exito)}
+
+/* === global.css · 5. Alertas y toasts (components/mensajes.html) ====== */
+.alerta{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--radio-sm);border:1.5px solid;font-size:.92rem}
+.alerta strong{display:block}
+.alerta--error{background:var(--color-error-suave);border-color:var(--color-error);color:var(--color-texto)}
+.alerta--error .icono{color:var(--color-error)}
+.alerta--aviso{background:var(--color-aviso-suave);border-color:var(--color-aviso);color:var(--color-texto)}
+.alerta--aviso .icono{color:var(--color-aviso)}
+.toasts{position:fixed;top:calc(var(--alto-navbar) + 12px + env(safe-area-inset-top,0px));right:16px;z-index:60;display:grid;gap:10px;width:min(380px,calc(100vw - 32px))}
+.toast{display:flex;gap:12px;align-items:flex-start;background:var(--color-superficie);border:1px solid var(--color-borde);border-left:5px solid var(--tono);border-radius:var(--radio-sm);padding:12px 12px 12px 14px;box-shadow:var(--sombra-2);font-size:.92rem}
+.toast .icono{color:var(--tono)}
+.toast p{flex:1}
+.toast--success{--tono:var(--color-exito)} .toast--error{--tono:var(--color-error)} .toast--info{--tono:var(--color-info)} .toast--warning{--tono:var(--color-aviso)}
+.toast__cerrar{border:0;background:transparent;color:var(--color-texto-suave);cursor:pointer;padding:2px;border-radius:6px}
+.toast-entra{transition:opacity .25s,transform .25s}
+.toast-desde{opacity:0;transform:translateY(-8px)}
+
+/* === inicio/static/inicio/css/navegacion.css (components/navbar.html) == */
+.navbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in oklab,var(--color-superficie) 86%,transparent);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--color-borde)}
+.navbar__fila{height:var(--alto-navbar);display:flex;align-items:center;gap:16px}
+.marca{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--color-texto);font-weight:800;font-size:1.05rem;letter-spacing:-.02em;white-space:nowrap}
+.marca__logo{width:34px;height:34px}
+.marca small{font-weight:600;color:var(--color-texto-suave);font-size:.75rem;display:block;letter-spacing:0;margin-top:-3px}
+.navbar__enlaces{display:flex;gap:4px;margin-left:12px}
+.navbar__enlace{color:var(--color-texto-suave);text-decoration:none;font-weight:600;font-size:.93rem;padding:8px 12px;border-radius:var(--radio-sm);position:relative}
+.navbar__enlace:hover{color:var(--color-texto);background:var(--color-superficie-2)}
+.navbar__enlace[aria-current="page"]{color:var(--color-texto)}
+.navbar__enlace[aria-current="page"]::after{content:"";position:absolute;left:12px;right:12px;bottom:-13px;height:3px;border-radius:3px 3px 0 0;background:var(--color-primario)}
+.navbar__acciones{margin-left:auto;display:flex;gap:8px;align-items:center}
+.navbar__hamburguesa{display:none}
+.menu-usuario{position:relative}
+.menu-usuario__boton{display:flex;align-items:center;gap:10px;border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);border-radius:var(--radio-pill);padding:4px 10px 4px 4px;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.menu-usuario__boton:hover{border-color:var(--color-borde-fuerte)}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;color:#fff;background:linear-gradient(135deg,var(--color-primario),var(--color-acento))}
+.menu-usuario__panel{position:absolute;right:0;top:calc(100% + 10px);width:260px;background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:var(--radio);box-shadow:var(--sombra-2);padding:8px;display:grid;gap:2px}
+.menu-usuario__cabecera{padding:10px 10px 12px;border-bottom:1px solid var(--color-borde);margin-bottom:6px}
+.menu-usuario__cabecera strong{display:block}
+.menu-usuario__cabecera span{font-size:.84rem;color:var(--color-texto-suave);overflow-wrap:anywhere}
+.menu-usuario__item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--color-texto);font:inherit;font-size:.92rem;font-weight:600;text-decoration:none;cursor:pointer;text-align:left}
+.menu-usuario__item:hover{background:var(--color-superficie-2)}
+.menu-usuario__item[aria-disabled="true"]{color:var(--color-texto-suave);cursor:not-allowed}
+.menu-usuario__item--peligro{color:var(--color-error)}
+.pronto{margin-left:auto;font-size:.66rem;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--color-superficie-2);color:var(--color-texto-suave)}
+.navbar__movil{border-top:1px solid var(--color-borde);padding-block:12px 16px;display:grid;gap:4px}
+.navbar__movil .navbar__enlace{padding:12px}
+.navbar__movil .navbar__enlace[aria-current="page"]::after{display:none}
+.navbar__movil .navbar__enlace[aria-current="page"]{background:var(--color-primario-suave)}
+.navbar__movil-acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+@media (max-width:860px){
+  .navbar__enlaces,.navbar__acciones .solo-escritorio{display:none}
+  .navbar__hamburguesa{display:inline-flex}
+}
+@media (min-width:861px){.navbar__movil{display:none!important}}
+
+/* === inicio/static/inicio/css/inicio.css (inicio/inicio.html) ========== */
+.heroe{position:relative;overflow:hidden;padding-block:clamp(40px,7vw,88px) clamp(40px,6vw,72px)}
+.heroe::before{content:"";position:absolute;inset:0;background:var(--puntos);mask-image:linear-gradient(180deg,#000 30%,transparent);opacity:.9;pointer-events:none}
+.heroe__grilla{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.insignia{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:var(--radio-pill);background:var(--color-superficie);border:1px solid var(--color-borde);font-size:.82rem;font-weight:700;box-shadow:var(--sombra-1)}
+.insignia b{background:var(--color-acento-suave);color:var(--color-acento);padding:2px 8px;border-radius:var(--radio-pill);font-size:.72rem}
+.heroe h1{font-size:clamp(2.1rem,4.8vw,3.6rem);font-weight:800;margin-top:18px}
+.heroe h1 em{font-style:normal;color:var(--color-primario);position:relative;white-space:nowrap}
+.heroe h1 em::after{content:"";position:absolute;left:0;right:0;bottom:.04em;height:.16em;background:var(--color-acento);opacity:.35;border-radius:4px;z-index:-1}
+.heroe__texto{font-size:1.1rem;color:var(--color-texto-suave);margin-top:16px;max-width:52ch}
+.heroe__acciones{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.heroe__datos{display:flex;flex-wrap:wrap;gap:18px;margin-top:26px;color:var(--color-texto-suave);font-size:.88rem}
+.heroe__datos span{display:inline-flex;align-items:center;gap:6px}
+.heroe__datos .icono{color:var(--color-exito)}
+.lienzo{position:relative;background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:20px;box-shadow:var(--sombra-2);overflow:hidden}
+.lienzo__barra{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--color-borde);font-size:.8rem;font-weight:700}
+.lienzo__barra .puntos{display:flex;gap:5px}
+.lienzo__barra .puntos i{width:9px;height:9px;border-radius:50%;background:var(--color-borde-fuerte)}
+.lienzo__barra .presentes{margin-left:auto;display:flex}
+.lienzo__barra .presentes span{width:24px;height:24px;border-radius:50%;border:2px solid var(--color-superficie);margin-left:-6px;display:grid;place-items:center;font-size:.62rem;color:#fff;font-weight:800}
+.lienzo__area{background:var(--puntos),var(--color-superficie);padding:10px}
+.uml text{font-family:var(--fuente-mono);font-size:11px;fill:var(--color-texto)}
+.uml .titulo{font-family:var(--fuente);font-weight:800;font-size:12.5px}
+.uml .caja{fill:var(--color-superficie);stroke:var(--color-borde-fuerte);stroke-width:1.5}
+.uml .cabecera{fill:var(--color-primario-suave)}
+.uml .div{stroke:var(--color-borde-fuerte);stroke-width:1.2}
+.uml .rel{stroke:var(--color-texto-suave);stroke-width:1.6;fill:none}
+.uml .mult{font-size:10.5px;fill:var(--color-texto-suave)}
+.uml .rombo{fill:var(--color-texto-suave)}
+.uml .bloqueo{fill:none;stroke:var(--color-acento);stroke-width:2.5;stroke-dasharray:6 4}
+.uml .cursor{fill:var(--color-acento)}
+.uml .cursor-2{fill:var(--color-primario)}
+.uml .chip{fill:var(--color-acento)}
+.uml .chip-2{fill:var(--color-primario)}
+.uml .chip-texto{font-family:var(--fuente);font-weight:700;font-size:10.5px;fill:#fff}
+.seccion{padding-block:clamp(48px,7vw,88px)}
+.seccion--alterna{background:var(--color-superficie);border-block:1px solid var(--color-borde)}
+.seccion__cabecera{display:grid;gap:10px;max-width:640px;margin-bottom:32px}
+.seccion__cabecera h2{font-size:clamp(1.6rem,3vw,2.3rem);font-weight:800}
+.seccion__cabecera p{color:var(--color-texto-suave);font-size:1.05rem}
+.funciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.funcion{background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:var(--radio);padding:22px;display:grid;gap:10px;align-content:start;transition:transform .2s,box-shadow .2s,border-color .2s}
+.funcion:hover{transform:translateY(-3px);box-shadow:var(--sombra-1);border-color:var(--color-borde-fuerte)}
+.funcion__icono{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--color-primario-suave);color:var(--color-primario)}
+.funcion:nth-child(3n+2) .funcion__icono{background:var(--color-acento-suave);color:var(--color-acento)}
+.funcion h3{font-size:1.08rem;font-weight:800}
+.funcion p{color:var(--color-texto-suave);font-size:.94rem}
+.funcion .etiqueta{margin-top:4px}
+.pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:paso}
+.paso{position:relative;padding:22px;border-radius:var(--radio);border:1px dashed var(--color-borde-fuerte);background:var(--color-fondo)}
+.paso::before{counter-increment:paso;content:counter(paso);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--color-texto);color:var(--color-fondo);font-weight:800;margin-bottom:12px}
+.paso h3{font-size:1.05rem;font-weight:800;margin-bottom:6px}
+.paso p{color:var(--color-texto-suave);font-size:.94rem}
+.llamado{margin-top:40px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:26px 28px;border-radius:20px;background:var(--color-panel);color:var(--color-panel-texto);position:relative;overflow:hidden}
+.llamado::before{content:"";position:absolute;inset:0;background:radial-gradient(var(--color-panel-borde) 1.2px,transparent 1.4px) 0 0/22px 22px;opacity:.9}
+.llamado > *{position:relative}
+.llamado h2{font-size:1.4rem;font-weight:800}
+.llamado p{color:var(--color-panel-suave)}
+.pie{padding-block:28px;color:var(--color-texto-suave);font-size:.86rem;border-top:1px solid var(--color-borde)}
+.pie .contenedor{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+/* inicio con sesión */
+.bienvenida{padding-block:40px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.bienvenida h1{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:800}
+.bienvenida p{color:var(--color-texto-suave);margin-top:6px}
+.atajos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.atajo{display:flex;gap:14px;align-items:flex-start;padding:18px;background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:var(--radio);text-decoration:none;color:var(--color-texto)}
+.atajo[aria-disabled="true"]{cursor:not-allowed}
+.atajo strong{display:flex;gap:8px;align-items:center}
+.atajo p{color:var(--color-texto-suave);font-size:.9rem;margin-top:4px}
+.vacio{margin-block:20px 60px;border:1.5px dashed var(--color-borde-fuerte);border-radius:20px;padding:48px 24px;text-align:center;background:var(--puntos),var(--color-superficie);display:grid;justify-items:center;gap:10px}
+.vacio h2{font-size:1.25rem;font-weight:800}
+.vacio p{color:var(--color-texto-suave);max-width:46ch}
+@media (max-width:900px){
+  .heroe__grilla{grid-template-columns:1fr}
+  .funciones,.pasos,.atajos{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){.funciones,.pasos,.atajos{grid-template-columns:1fr}}
+
+/* === autenticacion/static/autenticacion/css/autenticacion.css ========= */
+.acceso{min-height:calc(100dvh - var(--alto-navbar));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
+.acceso__panel{position:relative;overflow:hidden;background:var(--color-panel);color:var(--color-panel-texto);padding:clamp(28px,4vw,56px);display:flex;flex-direction:column;gap:28px}
+.acceso__panel::before{content:"";position:absolute;inset:0;background:radial-gradient(var(--color-panel-borde) 1.3px,transparent 1.5px) 0 0/22px 22px}
+.acceso__panel > *{position:relative}
+.acceso__panel h2{font-size:clamp(1.7rem,3vw,2.5rem);font-weight:800;max-width:16ch}
+.acceso__panel h2 span{color:var(--color-acento)}
+.acceso__puntos{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.acceso__puntos li{display:flex;gap:12px;align-items:flex-start;color:var(--color-panel-suave)}
+.acceso__puntos li strong{color:var(--color-panel-texto);display:block}
+.acceso__puntos .icono{color:var(--color-acento);margin-top:2px}
+.acceso__mini{margin-top:auto;border:1px solid var(--color-panel-borde);border-radius:16px;background:rgb(255 255 255 / .03);padding:8px}
+.acceso__mini .uml .caja{fill:#151b3a;stroke:#3a4374}
+.acceso__mini .uml .cabecera{fill:#222b5c}
+.acceso__mini .uml text{fill:#e8ebfa}
+.acceso__mini .uml .mult{fill:#9aa3c7}
+.acceso__mini .uml .rel{stroke:#9aa3c7}
+.acceso__mini .uml .rombo{fill:#9aa3c7}
+.acceso__lado{display:grid;place-items:center;padding:clamp(24px,5vw,64px) clamp(16px,4vw,48px);background:var(--puntos),var(--color-fondo)}
+.tarjeta-acceso{width:100%;max-width:440px;background:var(--color-superficie);border:1px solid var(--color-borde);border-radius:20px;box-shadow:var(--sombra-2);padding:clamp(22px,4vw,36px);display:grid;gap:22px}
+.tarjeta-acceso__cabecera{display:grid;gap:6px}
+.tarjeta-acceso__cabecera h1{font-size:1.7rem;font-weight:800}
+.tarjeta-acceso__cabecera p{color:var(--color-texto-suave)}
+.tarjeta-acceso form{display:grid;gap:16px}
+.tarjeta-acceso__pie{text-align:center;font-size:.92rem;color:var(--color-texto-suave);padding-top:18px;border-top:1px solid var(--color-borde)}
+.tarjeta-acceso__pie a{font-weight:700}
+@media (max-width:900px){
+  .acceso{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .acceso__lado{place-items:start center}
+  .acceso__panel{padding:22px 20px;gap:8px}
+  .acceso__panel h2{font-size:1.25rem;max-width:none}
+  .acceso__puntos,.acceso__mini{display:none}
+}
+
+/* === Solo maqueta (no se copia) ======================================== */
+.maqueta-barra{position:sticky;bottom:0;z-index:90;background:#0b0f22;color:#e8ebfa;padding:10px clamp(16px,4vw,32px) calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.82rem;border-top:3px solid #ff7a45}
+.maqueta-barra b{font-family:var(--fuente-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#ff9466;margin-right:6px}
+.maqueta-barra button{font:inherit;font-weight:700;font-size:.78rem;border:1px solid #3a4374;background:#141a33;color:#e8ebfa;border-radius:999px;padding:6px 12px;cursor:pointer}
+.maqueta-barra button[aria-pressed="true"]{background:#ff7a45;border-color:#ff7a45;color:#0b0f22}
+.maqueta-barra .sep{flex:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+
+<!-- === inicio/static/inicio/img/iconos.svg (sprite) =================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-correo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-candado" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-ojo-no" viewBox="0 0 24 24"><path d="M10.7 5.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17.5 17.5 0 0 1-2.2 3.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-usuario" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-abajo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-salir" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clases" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M3 6.5h8M13 16.5h8M11 7h3a2 2 0 0 1 2 2v4"/></symbol>
+  <symbol id="i-equipo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-chispa" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+  <symbol id="i-intercambio" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="i-servidor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-movil" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-diagrama" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+</svg>
+
+<div x-data="maqueta()" x-init="iniciar()">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<!-- === inicio/templates/components/navbar.html ======================== -->
+<header class="navbar" x-data="menuNavegacion()" @keydown.escape.window="cerrar()">
+  <div class="contenedor navbar__fila">
+    <a class="marca" href="#" @click.prevent="ir('inicio')" aria-label="Diagramador UML, ir al inicio">
+      <!-- components/logo.html -->
+      <svg class="marca__logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="var(--color-primario)"/>
+        <rect x="8" y="8" width="20" height="20" rx="3" fill="none" stroke="#fff" stroke-width="2.2"/>
+        <path d="M8 14h20M8 20h20" stroke="#fff" stroke-width="2"/>
+        <circle cx="28" cy="28" r="4.5" fill="var(--color-acento)" stroke="var(--color-primario)" stroke-width="2"/>
+      </svg>
+      <span>Diagramador UML<small>Clases · Equipo · Código</small></span>
+    </a>
+    <nav class="navbar__enlaces" aria-label="Principal">
+      <a class="navbar__enlace" href="#" :aria-current="esInicio() ? 'page' : null" @click.prevent="ir(sesion ? 'panel' : 'inicio')">Inicio</a>
+      <template x-if="!sesion">
+        <span style="display:contents">
+          <a class="navbar__enlace" href="#funciones" @click="ir('inicio')">Funciones</a>
+          <a class="navbar__enlace" href="#como-funciona" @click="ir('inicio')">Cómo funciona</a>
+        </span>
+      </template>
+      <template x-if="sesion">
+        <a class="navbar__enlace" href="#" aria-disabled="true" title="Disponible con el módulo Diagramas">Mis diagramas</a>
+      </template>
+    </nav>
+    <div class="navbar__acciones">
+      <template x-if="!sesion">
+        <span style="display:contents">
+          <a class="boton boton--fantasma solo-escritorio" href="#" @click.prevent="ir('login')">Iniciar sesión</a>
+          <a class="boton solo-escritorio" href="#" @click.prevent="ir('registro')">Crear cuenta</a>
+        </span>
+      </template>
+      <!-- components/menu_usuario.html -->
+      <template x-if="sesion">
+        <div class="menu-usuario" x-data="menuUsuario()" @click.outside="abierto=false" @keydown.escape="abierto=false">
+          <button class="menu-usuario__boton" type="button" @click="abierto=!abierto" :aria-expanded="abierto" aria-haspopup="menu" aria-controls="menu-usuario">
+            <span class="avatar" aria-hidden="true">AP</span>
+            <span class="solo-escritorio">Ana</span>
+            <svg class="icono icono--sm" aria-hidden="true"><use href="#i-abajo"/></svg>
+          </button>
+          <div class="menu-usuario__panel" id="menu-usuario" role="menu" x-show="abierto" x-transition.origin.top.right x-cloak>
+            <div class="menu-usuario__cabecera"><strong>Ana Pérez</strong><span>ana@uagrm.edu.bo</span></div>
+            <a class="menu-usuario__item" role="menuitem" href="#" aria-disabled="true"><svg class="icono icono--sm"><use href="#i-usuario"/></svg>Mi perfil<span class="pronto">Pronto</span></a>
+            <a class="menu-usuario__item" role="menuitem" href="#" aria-disabled="true"><svg class="icono icono--sm"><use href="#i-diagrama"/></svg>Mis diagramas<span class="pronto">Pronto</span></a>
+            <button class="menu-usuario__item" role="menuitem" type="button" @click="temaSiguiente()"><svg class="icono icono--sm"><use href="#i-sol"/></svg>Tema: <span x-text="nombreTema()"></span></button>
+            <!-- form POST a autenticacion:cerrar_sesion con csrf_token -->
+            <form @submit.prevent="salir()"><button class="menu-usuario__item menu-usuario__item--peligro" role="menuitem" type="submit"><svg class="icono icono--sm"><use href="#i-salir"/></svg>Cerrar sesión</button></form>
+          </div>
+        </div>
+      </template>
+      <button class="boton boton--secundario navbar__hamburguesa" type="button" @click="toggle()" :aria-expanded="abierto" aria-controls="menu-movil" :aria-label="abierto ? 'Cerrar menú' : 'Abrir menú'">
+        <svg class="icono" aria-hidden="true"><use :href="abierto ? '#i-cerrar' : '#i-menu'"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="contenedor navbar__movil" id="menu-movil" x-show="abierto" x-transition x-cloak>
+    <a class="navbar__enlace" href="#" :aria-current="esInicio() ? 'page' : null" @click.prevent="ir(sesion ? 'panel' : 'inicio'); cerrar()">Inicio</a>
+    <template x-if="!sesion"><a class="navbar__enlace" href="#funciones" @click="ir('inicio'); cerrar()">Funciones</a></template>
+    <template x-if="!sesion"><a class="navbar__enlace" href="#como-funciona" @click="ir('inicio'); cerrar()">Cómo funciona</a></template>
+    <template x-if="!sesion">
+      <div class="navbar__movil-acciones">
+        <a class="boton boton--secundario" href="#" @click.prevent="ir('login'); cerrar()">Iniciar sesión</a>
+        <a class="boton" href="#" @click.prevent="ir('registro'); cerrar()">Crear cuenta</a>
+      </div>
+    </template>
+  </div>
+</header>
+
+<!-- === components/mensajes.html (toasts) ============================== -->
+<div class="toasts" aria-live="polite">
+  <template x-for="t in toasts" :key="t.id">
+    <div class="toast" :class="'toast--' + t.tipo" x-data="toast()" x-show="visible" x-transition:enter="toast-entra" x-transition:enter-start="toast-desde" x-transition:leave="toast-entra" x-transition:leave-end="toast-desde" role="status">
+      <svg class="icono" aria-hidden="true"><use :href="t.tipo==='success' ? '#i-check' : '#i-alerta'"/></svg>
+      <p x-text="t.texto"></p>
+      <button class="toast__cerrar" type="button" @click="visible=false" aria-label="Cerrar aviso"><svg class="icono icono--sm"><use href="#i-cerrar"/></svg></button>
+    </div>
+  </template>
+</div>
+
+<main id="contenido">
+
+<!-- === inicio/templates/inicio/inicio.html · visitante ================ -->
+<div x-show="pantalla==='inicio'">
+  <section class="heroe">
+    <div class="contenedor heroe__grilla">
+      <div>
+        <span class="insignia"><b>UML 2.5</b>Herramienta CASE colaborativa</span>
+        <h1>Diseña tus clases <em>en equipo</em> y genera el backend en minutos</h1>
+        <p class="heroe__texto">Dibuja diagramas de clases con tu equipo en tiempo real, intercambia modelos con Enterprise Architect y genera un proyecto Spring Boot y una app Flutter desde el mismo diagrama.</p>
+        <div class="heroe__acciones">
+          <a class="boton boton--grande" href="#" @click.prevent="ir('registro')">Crear cuenta gratis<svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          <a class="boton boton--secundario boton--grande" href="#" @click.prevent="ir('login')">Ya tengo cuenta</a>
+        </div>
+        <div class="heroe__datos">
+          <span><svg class="icono icono--sm"><use href="#i-check"/></svg>Edición simultánea con bloqueo</span>
+          <span><svg class="icono icono--sm"><use href="#i-check"/></svg>XMI compatible con EA</span>
+          <span><svg class="icono icono--sm"><use href="#i-check"/></svg>PostgreSQL listo</span>
+        </div>
+      </div>
+      <!-- components/ilustracion_uml.html -->
+      <figure class="lienzo" style="margin:0" aria-label="Ejemplo de diagrama de clases editado por dos personas">
+        <div class="lienzo__barra"><span class="puntos"><i></i><i></i><i></i></span>Sistema de salud · clases<span class="presentes"><span style="background:var(--color-acento)">LR</span><span style="background:var(--color-primario)">AP</span></span></div>
+        <div class="lienzo__area">
+          <svg class="uml" viewBox="0 0 520 330" role="img" aria-label="Paciente 1 a muchos Consulta; Medico 1 a muchos Consulta; Luis edita Consulta">
+            <g transform="translate(18,24)">
+              <rect class="caja" width="150" height="112" rx="8"/><path class="cabecera" d="M0 8a8 8 0 0 1 8-8h134a8 8 0 0 1 8 8v20H0Z"/>
+              <text class="titulo" x="75" y="19" text-anchor="middle">Paciente</text><line class="div" x1="0" y1="28" x2="150" y2="28"/>
+              <text x="10" y="47">- id: UUID</text><text x="10" y="63">- nombre: String</text><text x="10" y="79">- ci: String</text>
+              <line class="div" x1="0" y1="88" x2="150" y2="88"/><text x="10" y="104">+ edad(): int</text>
+            </g>
+            <g transform="translate(352,24)">
+              <rect class="caja" width="150" height="96" rx="8"/><path class="cabecera" d="M0 8a8 8 0 0 1 8-8h134a8 8 0 0 1 8 8v20H0Z"/>
+              <text class="titulo" x="75" y="19" text-anchor="middle">Medico</text><line class="div" x1="0" y1="28" x2="150" y2="28"/>
+              <text x="10" y="47">- id: UUID</text><text x="10" y="63">- matricula: String</text><line class="div" x1="0" y1="72" x2="150" y2="72"/><text x="10" y="88">+ agenda(): List</text>
+            </g>
+            <g transform="translate(185,196)">
+              <rect class="bloqueo" x="-8" y="-8" width="166" height="118" rx="12"/>
+              <rect class="caja" width="150" height="102" rx="8"/><path class="cabecera" d="M0 8a8 8 0 0 1 8-8h134a8 8 0 0 1 8 8v20H0Z"/>
+              <text class="titulo" x="75" y="19" text-anchor="middle">Consulta</text><line class="div" x1="0" y1="28" x2="150" y2="28"/>
+              <text x="10" y="47">- fecha: LocalDate</text><text x="10" y="63">- motivo: String</text><line class="div" x1="0" y1="72" x2="150" y2="72"/><text x="10" y="90">+ cerrar(): void</text>
+            </g>
+            <path class="rel" d="M93 136 V166 H230 V196"/><path class="rombo" d="M93 136 l6 9 -6 9 -6 -9Z"/>
+            <text class="mult" x="100" y="174">1</text><text class="mult" x="236" y="190">0..*</text>
+            <path class="rel" d="M427 120 V166 H290 V196"/><text class="mult" x="433" y="138">1</text><text class="mult" x="296" y="190">0..*</text>
+            <g transform="translate(330,284)"><path class="cursor" d="M0 0 L0 16 L4.5 12 L8 19 L11 17.5 L7.5 11 L13 11Z"/><rect class="chip" x="14" y="12" width="96" height="20" rx="10"/><text class="chip-texto" x="62" y="26" text-anchor="middle">Luis editando</text></g>
+            <g transform="translate(150,64)"><path class="cursor-2" d="M0 0 L0 16 L4.5 12 L8 19 L11 17.5 L7.5 11 L13 11Z"/><rect class="chip-2" x="14" y="12" width="40" height="20" rx="10"/><text class="chip-texto" x="34" y="26" text-anchor="middle">Ana</text></g>
+          </svg>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="seccion seccion--alterna" id="funciones">
+    <div class="contenedor">
+      <div class="seccion__cabecera"><span class="etiqueta">Funciones</span><h2>Todo el ciclo, del diagrama al código</h2><p>Cada módulo responde a un caso de uso del proyecto. El primero ya está listo: tu cuenta.</p></div>
+      <!-- se recorre FUNCIONES desde la vista mostrar_inicio -->
+      <div class="funciones">
+        <article class="funcion"><span class="funcion__icono"><svg class="icono"><use href="#i-clases"/></svg></span><h3>Lienzo UML 2.5</h3><p>Clases, interfaces, atributos, métodos, herencia, agregación y composición con multiplicidades.</p><span class="etiqueta">CU05 · CU06</span></article>
+        <article class="funcion"><span class="funcion__icono"><svg class="icono"><use href="#i-equipo"/></svg></span><h3>Colaboración en vivo</h3><p>Ve quién está conectado. Cada clase se bloquea mientras alguien la edita.</p><span class="etiqueta">CU07 · CU08</span></article>
+        <article class="funcion"><span class="funcion__icono"><svg class="icono"><use href="#i-chispa"/></svg></span><h3>Asistente con IA</h3><p>Pide cambios por texto o voz, o convierte la foto de una pizarra en diagrama.</p><span class="etiqueta">CU09 · CU10</span></article>
+        <article class="funcion"><span class="funcion__icono"><svg class="icono"><use href="#i-intercambio"/></svg></span><h3>XMI con Enterprise Architect</h3><p>Importa y exporta tus modelos sin perder clases ni relaciones.</p><span class="etiqueta">CU11 · CU12</span></article>
+        <article class="funcion"><span class="funcion__icono"><svg class="icono"><use href="#i-servidor"/></svg></span><h3>Backend Spring Boot</h3><p>Entidades JPA, DTOs, servicios, controladores, script PostgreSQL y colección Postman.</p><span class="etiqueta">CU13</span></article>
+        <article class="funcion"><span class="funcion__icono"><svg class="icono"><use href="#i-movil"/></svg></span><h3>App móvil Flutter</h3><p>CRUD por voz que funciona sin internet y sincroniza al volver la conexión.</p><span class="etiqueta">CU14</span></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="como-funciona">
+    <div class="contenedor">
+      <div class="seccion__cabecera"><span class="etiqueta">Cómo funciona</span><h2>Tres pasos, un mismo modelo</h2></div>
+      <div class="pasos">
+        <div class="paso"><h3>Dibuja</h3><p>Crea el diagrama desde cero, desde una plantilla o importando un XMI.</p></div>
+        <div class="paso"><h3>Colabora</h3><p>Invita a tu equipo como editor o lector y trabajen a la vez.</p></div>
+        <div class="paso"><h3>Genera</h3><p>Descarga el backend y la app móvil listos para ejecutar.</p></div>
+      </div>
+      <div class="llamado"><div><h2>Empieza con tu cuenta</h2><p>Solo necesitas nombre, correo y una contraseña.</p></div><a class="boton boton--grande" href="#" @click.prevent="ir('registro')">Crear cuenta<svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></a></div>
+    </div>
+  </section>
+  <!-- components/pie.html -->
+  <footer class="pie"><div class="contenedor"><span>Diagramador UML · Ingeniería de Software I · UAGRM 2-2026</span><span>Hecho con Django</span></div></footer>
+</div>
+
+<!-- === inicio/templates/inicio/inicio.html · con sesión =============== -->
+<div x-show="pantalla==='panel'" x-cloak>
+  <div class="contenedor">
+    <div class="bienvenida"><div><span class="etiqueta">Tu espacio</span><h1>Hola, Ana</h1><p>Tu cuenta está lista. Los diagramas llegan con el siguiente módulo.</p></div>
+      <button class="boton" type="button" aria-disabled="true" title="Disponible con el módulo Diagramas"><svg class="icono" aria-hidden="true"><use href="#i-mas"/></svg>Nuevo diagrama</button></div>
+    <div class="atajos">
+      <a class="atajo" href="#" aria-disabled="true"><span class="funcion__icono"><svg class="icono"><use href="#i-diagrama"/></svg></span><div><strong>Nuevo diagrama <span class="pronto">Pronto</span></strong><p>Empieza un diagrama de clases vacío o desde plantilla.</p></div></a>
+      <a class="atajo" href="#" aria-disabled="true"><span class="funcion__icono"><svg class="icono"><use href="#i-subir"/></svg></span><div><strong>Importar XMI <span class="pronto">Pronto</span></strong><p>Trae un modelo de Enterprise Architect.</p></div></a>
+      <a class="atajo" href="#" aria-disabled="true"><span class="funcion__icono"><svg class="icono"><use href="#i-equipo"/></svg></span><div><strong>Invitaciones <span class="pronto">Pronto</span></strong><p>Acepta diagramas que te compartan.</p></div></a>
+    </div>
+    <div class="vacio"><svg class="icono" style="width:40px;height:40px;color:var(--color-primario)"><use href="#i-clases"/></svg><h2>Aún no tienes diagramas</h2><p>Cuando el módulo Diagramas esté listo, aquí verás los tuyos y los que te compartan.</p></div>
+  </div>
+</div>
+
+<!-- === autenticacion/templates/autenticacion/login.html (layouts/acceso.html) -->
+<div x-show="pantalla==='login'" x-cloak>
+  <div class="acceso">
+    <aside class="acceso__panel">
+      <h2>Tu equipo, <span>un mismo diagrama.</span></h2>
+      <ul class="acceso__puntos">
+        <li><svg class="icono"><use href="#i-check"/></svg><span><strong>Tiempo real con bloqueo</strong>Nadie pisa la clase que otro está editando.</span></li>
+        <li><svg class="icono"><use href="#i-check"/></svg><span><strong>Interoperable</strong>Exporta a XMI para Enterprise Architect.</span></li>
+        <li><svg class="icono"><use href="#i-check"/></svg><span><strong>Del modelo al código</strong>Spring Boot y Flutter desde tus clases.</span></li>
+      </ul>
+      <div class="acceso__mini"><svg class="uml" viewBox="0 0 330 120" aria-hidden="true">
+        <g transform="translate(8,10)"><rect class="caja" width="120" height="74" rx="7"/><path class="cabecera" d="M0 7a7 7 0 0 1 7-7h106a7 7 0 0 1 7 7v17H0Z"/><text class="titulo" x="60" y="16" text-anchor="middle">Usuario</text><text x="8" y="42">- correo</text><text x="8" y="58">- nombre</text></g>
+        <g transform="translate(200,30)"><rect class="caja" width="120" height="74" rx="7"/><path class="cabecera" d="M0 7a7 7 0 0 1 7-7h106a7 7 0 0 1 7 7v17H0Z"/><text class="titulo" x="60" y="16" text-anchor="middle">Diagrama</text><text x="8" y="42">- nombre</text><text x="8" y="58">- lienzo: JSON</text></g>
+        <path class="rel" d="M128 50 H164 V70 H200"/><text class="mult" x="134" y="44">1</text><text class="mult" x="172" y="86">0..*</text>
+      </svg></div>
+    </aside>
+    <div class="acceso__lado">
+      <section class="tarjeta-acceso" aria-labelledby="t-login">
+        <div class="tarjeta-acceso__cabecera"><h1 id="t-login">Iniciar sesión</h1><p>Entra con el correo con el que te registraste.</p></div>
+        <!-- components/errores_formulario.html -->
+        <div class="alerta alerta--error" role="alert" x-show="estadoLogin==='error'" x-cloak><svg class="icono"><use href="#i-alerta"/></svg><div><strong>Correo o contraseña incorrectos.</strong>Revisa tus datos e intenta de nuevo.</div></div>
+        <div class="alerta alerta--aviso" role="alert" x-show="estadoLogin==='bloqueo'" x-cloak><svg class="icono"><use href="#i-reloj"/></svg><div><strong>Demasiados intentos fallidos.</strong>Vuelve a intentarlo en 15 minutos.</div></div>
+        <form novalidate x-data="formularioEnvio()" @submit.prevent="enviar(() => ir('panel', 'Hola de nuevo, Ana.'))">
+          <!-- components/campo.html con icono="correo" -->
+          <div class="campo">
+            <label class="campo__etiqueta" for="id_correo">Correo</label>
+            <div class="campo__control"><svg class="icono" aria-hidden="true"><use href="#i-correo"/></svg>
+              <input id="id_correo" name="correo" type="email" autocomplete="username" placeholder="tu@correo.com" value="ana@uagrm.edu.bo" required></div>
+          </div>
+          <!-- components/campo_password.html -->
+          <div class="campo campo--con-boton" x-data="campoPassword()">
+            <label class="campo__etiqueta" for="id_password">Contraseña</label>
+            <div class="campo__control"><svg class="icono" aria-hidden="true"><use href="#i-candado"/></svg>
+              <input id="id_password" name="password" :type="visible ? 'text' : 'password'" autocomplete="current-password" placeholder="Tu contraseña" @keyup="revisarMayus($event)" @keydown="revisarMayus($event)" aria-describedby="id_password-feedback" required>
+              <button class="campo__ojo" type="button" @click="visible=!visible" :aria-pressed="visible" :aria-label="visible ? 'Ocultar contraseña' : 'Mostrar contraseña'"><svg class="icono" aria-hidden="true"><use :href="visible ? '#i-ojo-no' : '#i-ojo'"/></svg></button></div>
+            <div class="campo__feedback" id="id_password-feedback" aria-live="polite"><span class="campo__aviso" x-show="mayus" x-cloak><svg class="icono icono--sm"><use href="#i-alerta"/></svg>Bloq Mayús está activado</span></div>
+          </div>
+          <!-- components/boton_enviar.html -->
+          <button class="boton boton--bloque boton--grande" type="submit" :disabled="enviando" :aria-busy="enviando">
+            <span class="spinner" x-show="enviando" x-cloak aria-hidden="true"></span><span x-text="enviando ? 'Entrando…' : 'Iniciar sesión'">Iniciar sesión</span>
+          </button>
+        </form>
+        <p class="tarjeta-acceso__pie">¿Aún no tienes cuenta? <a href="#" @click.prevent="ir('registro')">Crea una</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- === autenticacion/templates/autenticacion/registro.html ============ -->
+<div x-show="pantalla==='registro'" x-cloak>
+  <div class="acceso">
+    <aside class="acceso__panel">
+      <h2>Crea tu cuenta y <span>empieza a diagramar.</span></h2>
+      <ul class="acceso__puntos">
+        <li><svg class="icono"><use href="#i-check"/></svg><span><strong>Gratis para tu equipo</strong>Invita colaboradores como editor o lector.</span></li>
+        <li><svg class="icono"><use href="#i-check"/></svg><span><strong>Tus datos protegidos</strong>Contraseñas con PBKDF2 y sesión con CSRF.</span></li>
+      </ul>
+    </aside>
+    <div class="acceso__lado">
+      <section class="tarjeta-acceso" aria-labelledby="t-registro">
+        <div class="tarjeta-acceso__cabecera"><h1 id="t-registro">Crear cuenta</h1><p>Te pedimos solo lo necesario.</p></div>
+        <form novalidate x-data="formularioEnvio()" @submit.prevent="enviar(() => ir('login', 'Cuenta creada. Ya puedes iniciar sesión.'))">
+          <!-- nombre: validación en vivo con HTMX (hx-post validar_campo_registro/nombre) -->
+          <div class="campo" :class="reg.nombre.length > 1 ? 'campo--ok' : ''">
+            <label class="campo__etiqueta" for="id_nombre">Nombre</label>
+            <div class="campo__control"><svg class="icono" aria-hidden="true"><use href="#i-usuario"/></svg>
+              <input id="id_nombre" name="nombre" autocomplete="name" placeholder="Ana Pérez" x-model="reg.nombre" aria-describedby="id_nombre-feedback">
+              <span class="campo__estado" x-show="reg.nombre.length > 1" x-cloak><svg class="icono icono--sm"><use href="#i-check"/></svg></span></div>
+            <div class="campo__feedback" id="id_nombre-feedback" aria-live="polite"></div>
+          </div>
+          <!-- correo: hx-post validar_campo_registro/correo · hx-trigger="input changed delay:500ms, blur" · hx-target="#id_correo-feedback" -->
+          <div class="campo" :class="correoEstado()==='usado' ? 'campo--error' : (correoEstado()==='ok' ? 'campo--ok' : '')">
+            <label class="campo__etiqueta" for="id_correo_r">Correo</label>
+            <div class="campo__control"><svg class="icono" aria-hidden="true"><use href="#i-correo"/></svg>
+              <input id="id_correo_r" name="correo" type="email" autocomplete="email" placeholder="tu@correo.com" x-model.debounce.500ms="reg.correo" :aria-invalid="correoEstado()==='usado'" aria-describedby="id_correo-feedback">
+              <span class="campo__estado" x-show="correoEstado()!==''" x-cloak><svg class="icono icono--sm"><use :href="correoEstado()==='ok' ? '#i-check' : '#i-alerta'"/></svg></span></div>
+            <div class="campo__feedback" id="id_correo-feedback" aria-live="polite">
+              <span class="campo__error" x-show="correoEstado()==='usado'" x-cloak><svg class="icono icono--sm"><use href="#i-alerta"/></svg><span>Ese correo ya está registrado. <a href="#" @click.prevent="ir('login')">¿Quieres iniciar sesión?</a></span></span>
+              <span class="campo__ok" x-show="correoEstado()==='ok'" x-cloak><svg class="icono icono--sm"><use href="#i-check"/></svg>Correo disponible</span>
+            </div>
+          </div>
+          <!-- password: campo_password.html + fortaleza (Alpine, informativo; el servidor decide) -->
+          <div class="campo campo--con-boton" x-data="campoPassword()">
+            <label class="campo__etiqueta" for="id_password_r">Contraseña</label>
+            <div class="campo__control"><svg class="icono" aria-hidden="true"><use href="#i-candado"/></svg>
+              <input id="id_password_r" name="password" :type="visible ? 'text' : 'password'" autocomplete="new-password" placeholder="Mínimo 8 caracteres" x-model="reg.password" @keyup="revisarMayus($event)" aria-describedby="id_password_r-feedback">
+              <button class="campo__ojo" type="button" @click="visible=!visible" :aria-pressed="visible" :aria-label="visible ? 'Ocultar contraseña' : 'Mostrar contraseña'"><svg class="icono" aria-hidden="true"><use :href="visible ? '#i-ojo-no' : '#i-ojo'"/></svg></button></div>
+            <div class="fortaleza" :data-nivel="fortaleza().nivel" aria-hidden="true"><div class="fortaleza__barras"><span></span><span></span><span></span><span></span></div>
+              <div class="fortaleza__texto"><span>Seguridad</span><strong x-text="fortaleza().texto"></strong></div></div>
+            <ul class="reglas" id="id_password_r-feedback">
+              <template x-for="r in fortaleza().reglas" :key="r.texto"><li :class="r.ok && 'cumple'"><svg class="icono icono--sm"><use :href="r.ok ? '#i-check' : '#i-circulo'"/></svg><span x-text="r.texto"></span></li></template>
+            </ul>
+            <span class="campo__aviso" x-show="mayus" x-cloak><svg class="icono icono--sm"><use href="#i-alerta"/></svg>Bloq Mayús está activado</span>
+          </div>
+          <!-- confirmacion: coincidencia en vivo (Alpine) -->
+          <div class="campo campo--con-boton" x-data="campoPassword()" :class="reg.confirmacion && (reg.confirmacion===reg.password ? 'campo--ok' : 'campo--error')">
+            <label class="campo__etiqueta" for="id_confirmacion">Confirmar contraseña</label>
+            <div class="campo__control"><svg class="icono" aria-hidden="true"><use href="#i-candado"/></svg>
+              <input id="id_confirmacion" name="confirmacion" :type="visible ? 'text' : 'password'" autocomplete="new-password" placeholder="Repite la contraseña" x-model="reg.confirmacion" aria-describedby="id_confirmacion-feedback">
+              <button class="campo__ojo" type="button" @click="visible=!visible" :aria-pressed="visible" :aria-label="visible ? 'Ocultar contraseña' : 'Mostrar contraseña'"><svg class="icono" aria-hidden="true"><use :href="visible ? '#i-ojo-no' : '#i-ojo'"/></svg></button></div>
+            <div class="campo__feedback" id="id_confirmacion-feedback" aria-live="polite">
+              <span class="campo__error" x-show="reg.confirmacion && reg.confirmacion!==reg.password" x-cloak><svg class="icono icono--sm"><use href="#i-alerta"/></svg>Las contraseñas no coinciden.</span>
+              <span class="campo__ok" x-show="reg.confirmacion && reg.confirmacion===reg.password" x-cloak><svg class="icono icono--sm"><use href="#i-check"/></svg>Coinciden</span>
+            </div>
+          </div>
+          <button class="boton boton--bloque boton--grande" type="submit" :disabled="enviando" :aria-busy="enviando">
+            <span class="spinner" x-show="enviando" x-cloak aria-hidden="true"></span><span x-text="enviando ? 'Creando cuenta…' : 'Crear cuenta'">Crear cuenta</span>
+          </button>
+        </form>
+        <p class="tarjeta-acceso__pie">¿Ya tienes cuenta? <a href="#" @click.prevent="ir('login')">Inicia sesión</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+
+<!-- Solo maqueta: cambia de pantalla y de estado -->
+<div class="maqueta-barra" role="toolbar" aria-label="Controles de la maqueta">
+  <b>Maqueta</b>
+  <template x-for="p in [['inicio','Inicio visitante'],['panel','Inicio con sesión'],['login','Iniciar sesión'],['registro','Crear cuenta']]" :key="p[0]">
+    <button type="button" :aria-pressed="pantalla===p[0]" @click="ir(p[0])" x-text="p[1]"></button>
+  </template>
+  <span class="sep"></span>
+  <button type="button" :aria-pressed="estadoLogin==='error'" @click="ir('login'); estadoLogin = estadoLogin==='error' ? '' : 'error'">Login con error</button>
+  <button type="button" :aria-pressed="estadoLogin==='bloqueo'" @click="ir('login'); estadoLogin = estadoLogin==='bloqueo' ? '' : 'bloqueo'">Login bloqueado</button>
+  <button type="button" @click="temaSiguiente()">Tema: <span x-text="nombreTema()"></span></button>
+</div>
+</div>
+
+<script>
+/* === inicio/static/js/global.js: componentes Alpine compartidos =========
+   En Django: registrar en 'alpine:init' y cargar ANTES de alpine.min.js (ambos con defer). */
+document.addEventListener('alpine:init', () => {
+  // inicio/static/inicio/js/navegacion.js
+  Alpine.data('menuNavegacion', () => ({
+    abierto: false,
+    toggle() { this.abierto = !this.abierto },
+    cerrar() { this.abierto = false },
+  }));
+  Alpine.data('menuUsuario', () => ({ abierto: false }));
+  // global.js
+  Alpine.data('toast', () => ({
+    visible: true,
+    init() { setTimeout(() => { this.visible = false }, 6000) },
+  }));
+  Alpine.data('formularioEnvio', () => ({
+    enviando: false,
+    // En Django: @submit="enviando = true" (sin preventDefault); el form se envía normal.
+    enviar(siguiente) { this.enviando = true; setTimeout(() => { this.enviando = false; siguiente() }, 900) },
+  }));
+  // autenticacion/static/autenticacion/js/acceso.js
+  Alpine.data('campoPassword', () => ({
+    visible: false, mayus: false,
+    revisarMayus(e) { if (e.getModifierState) this.mayus = e.getModifierState('CapsLock') },
+  }));
+  // Solo maqueta: estado de pantallas, tema y simulación del servidor
+  Alpine.data('maqueta', () => ({
+    pantalla: 'inicio', sesion: false, estadoLogin: '', toasts: [], tema: 'sistema',
+    reg: { nombre: 'Ana Pérez', correo: 'ana@uagrm.edu.bo', password: '', confirmacion: '' },
+    iniciar() {
+      const h = (location.hash || '').slice(1);
+      if (['inicio', 'panel', 'login', 'registro'].includes(h)) this.ir(h);
+    },
+    esInicio() { return this.pantalla === 'inicio' || this.pantalla === 'panel' },
+    ir(p, aviso) {
+      this.pantalla = p; this.sesion = (p === 'panel');
+      if (p !== 'login') this.estadoLogin = '';
+      if (aviso) this.toasts.push({ id: Date.now(), tipo: 'success', texto: aviso });
+      window.scrollTo({ top: 0 });
+    },
+    salir() { this.ir('login'); this.toasts.push({ id: Date.now(), tipo: 'info', texto: 'Sesión cerrada.' }) },
+    temaSiguiente() {
+      const orden = ['sistema', 'light', 'dark']; this.tema = orden[(orden.indexOf(this.tema) + 1) % 3];
+      if (this.tema === 'sistema') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', this.tema);
+    },
+    nombreTema() { return { sistema: 'sistema', light: 'claro', dark: 'oscuro' }[this.tema] },
+    // Simula la respuesta de validar_campo_registro (HTMX) para el correo
+    correoEstado() {
+      const c = (this.reg.correo || '').trim().toLowerCase();
+      if (!c || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return '';
+      return c === 'ana@uagrm.edu.bo' ? 'usado' : 'ok';
+    },
+    // autenticacion/static/autenticacion/js/acceso.js → Alpine.data('fortalezaPassword')
+    fortaleza() {
+      const p = this.reg.password || '';
+      const reglas = [
+        { texto: 'Al menos 8 caracteres', ok: p.length >= 8 },
+        { texto: 'No solo números', ok: p.length > 0 && !/^\d+$/.test(p) },
+        { texto: 'Mezcla letras y números o símbolos', ok: /[a-zA-Z]/.test(p) && /[^a-zA-Z]/.test(p) },
+        { texto: 'No se parece a tu nombre ni a tu correo', ok: p.length > 0 && !this.parecido(p) },
+      ];
+      let nivel = p ? reglas.filter(r => r.ok).length : 0;
+      if (p.length >= 12 && nivel === 4) nivel = 4; else if (nivel === 4) nivel = 3;
+      if (p && nivel === 0) nivel = 1;
+      return { nivel, reglas, texto: ['—', 'Débil', 'Regular', 'Buena', 'Fuerte'][nivel] };
+    },
+    parecido(p) {
+      const q = p.toLowerCase(); const partes = [...(this.reg.nombre || '').toLowerCase().split(/\s+/), (this.reg.correo || '').split('@')[0].toLowerCase()];
+      return partes.some(x => x.length >= 3 && q.includes(x));
+    },
+  }));
+});
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/alpinejs/3.14.9/cdn.min.js"></script>
+
+</body>
+</html>

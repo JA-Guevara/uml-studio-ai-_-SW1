@@ -31,3 +31,12 @@ Proyecto: Diagramador UML colaborativo (Django). Módulo en curso: PAQ-01 Autent
 - Todo en verde.
 - Actualizaste el documento de tu tarjeta en `docs/` y agregaste tu entrada en `docs/bitacora-agentes.md`.
 - Commits pequeños con prefijo del agente: `[A3] registro: vista y ruta`.
+
+## Interfaz v2 (desde 2026-10-13)
+- Plan: `docs/interfaz-v2/PLAN.md`. Referencia visual exacta: `docs/interfaz-v2/maqueta.html` (ábrela en el navegador; cada bloque indica a qué archivo de Django se copia).
+- HTMX 2.0.4, Alpine.js 3.14.9 y las fuentes se sirven desde `inicio/static/vendor/`. Nunca desde un CDN en las plantillas.
+- En `base.html`, `alpine.min.js` es siempre el último script; los componentes se registran en `alpine:init`.
+- Colores solo con los tokens `--color-*` de `global.css`; nada de colores fijos en plantillas.
+- No cambies la lógica de autenticación ni los textos de los mensajes: las 36 pruebas existentes deben seguir en verde.
+- Los formularios deben funcionar igual con JavaScript desactivado.
+- Estándar para TODOS los módulos (no solo autenticación): interfaz dinámica y cuidada con el sistema visual v2, alertas emergentes (toasts para avisos y modal de confirmación antes de acciones destructivas como eliminar o quitar colaboradores) y estados de carga en cada acción.

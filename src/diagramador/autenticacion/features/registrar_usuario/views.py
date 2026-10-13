@@ -1,8 +1,9 @@
-"""Entrada HTTP del registro (RegistroView, navegación CU01)."""
+"""Entrada HTTP del registro (RegistroView y validación en vivo HTMX)."""
 from __future__ import annotations
 
 from django.conf import settings
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -56,4 +57,42 @@ class RegistroView(View):
         """Renderiza la plantilla con el formulario."""
         return render(
             request, self.template_name, {"form": form}, status=status
+        )
+
+
+@method_decorator([csrf_protect, never_cache], name="dispatch")
+class ValidarCampoRegistroView(View):
+    """Responde validación en vivo con HTMX para campos individuales del registro."""
+
+    CAMPOS = ("nombre", "correo")
+    http_method_names = ["post"]
+
+    def post(self, request, campo: str):
+        """Valida nombre o correo sin procesar contraseñas."""
+        if campo not in self.CAMPOS:
+            raise Http404("Campo no permitido para validación dinámica.")
+
+        form = RegistroForm(request.POST)
+        form.is_valid()
+        errores = list(form.errors.get(campo, []))
+        ok = None
+
+        if campo == "correo" and not errores:
+            correo = form.cleaned_data.get("correo", "").strip()
+            if correo:
+                try:
+                    RegistrarUsuarioService().validar_correo(correo)
+                except CorreoYaRegistrado as exc:
+                    errores.append(exc.mensaje)
+                else:
+                    ok = "Correo disponible"
+        elif campo == "nombre" and not errores:
+            nombre = form.cleaned_data.get("nombre", "").strip()
+            if len(nombre) >= 2:
+                ok = "Nombre válido"
+
+        return render(
+            request,
+            "autenticacion/parciales/feedback_campo.html",
+            {"errores": errores, "ok": ok},
         )

@@ -21,22 +21,46 @@ class RegistroForm(forms.Form):
     nombre = forms.CharField(
         max_length=120,
         label="Nombre",
-        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "name",
+                "placeholder": "Ana Pérez",
+                "aria-describedby": "id_nombre-feedback",
+            }
+        ),
     )
     correo = forms.EmailField(
         max_length=254,
         label="Correo",
-        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+        widget=forms.EmailInput(
+            attrs={
+                "autocomplete": "email",
+                "placeholder": "tu@correo.com",
+                "aria-describedby": "id_correo-feedback",
+            }
+        ),
     )
     password = forms.CharField(
         strip=False,
         label="Contraseña",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "new-password",
+                "placeholder": "Mínimo 8 caracteres",
+                "aria-describedby": "id_password-feedback",
+            }
+        ),
     )
     confirmacion = forms.CharField(
         strip=False,
         label="Confirmar contraseña",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "new-password",
+                "placeholder": "Repite la contraseña",
+                "aria-describedby": "id_confirmacion-feedback",
+            }
+        ),
     )
 
     def clean_nombre(self) -> str:

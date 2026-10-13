@@ -28,10 +28,14 @@ class AutenticacionView(View):
 
     template_name = "autenticacion/login.html"
 
-    def get(self, request):
-        """Quien ya tiene sesión sigue a next; el resto ve el form."""
+    def dispatch(self, request, *args, **kwargs):
+        """Redirige al inicio si el usuario ya está autenticado."""
         if request.user.is_authenticated:
             return redirect(self._url_siguiente(request))
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        """Quien ya tiene sesión sigue a next; el resto ve el form."""
         return self._render(request, LoginForm(), self._url_siguiente(request))
 
     def post(self, request):
@@ -48,7 +52,9 @@ class AutenticacionView(View):
                 form.add_error(None, exc.mensaje)
             except AccesoBloqueado as exc:
                 form.add_error(None, exc.mensaje)
-                return self._render(request, form, self._url_siguiente(request), status=429)
+                return self._render(
+                    request, form, self._url_siguiente(request), status=429, bloqueado=True
+                )
             else:
                 return redirect(self._url_siguiente(request))
         return self._render(request, form, self._url_siguiente(request))
@@ -62,11 +68,18 @@ class AutenticacionView(View):
             return url
         return resolve_url(settings.LOGIN_REDIRECT_URL)
 
-    def _render(self, request, form: LoginForm, next_url: str, status: int = 200):
-        """Renderiza login.html con form y next."""
+    def _render(
+        self,
+        request,
+        form: LoginForm,
+        next_url: str,
+        status: int = 200,
+        bloqueado: bool = False,
+    ):
+        """Renderiza login.html con form, next y bloqueado."""
         return render(
             request,
             self.template_name,
-            {"form": form, "next": next_url},
+            {"form": form, "next": next_url, "bloqueado": bloqueado},
             status=status,
         )

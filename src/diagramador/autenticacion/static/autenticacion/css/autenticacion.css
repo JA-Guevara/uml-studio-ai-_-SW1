@@ -1,24 +1,173 @@
+/* =====================================================================
+   DIAGRAMADOR UML · autenticacion.css (layouts/acceso.html, login.html, registro.html)
+   ===================================================================== */
+
+.acceso {
+  min-height: calc(100dvh - var(--alto-navbar));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+
+.acceso__panel {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-panel);
+  color: var(--color-panel-texto);
+  padding: clamp(28px, 4vw, 56px);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.acceso__panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(var(--color-panel-borde) 1.3px, transparent 1.5px) 0 0 / 22px 22px;
+}
+
+.acceso__panel > * {
+  position: relative;
+}
+
+.acceso__panel h2 {
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+  font-weight: 800;
+  max-width: 16ch;
+}
+
+.acceso__panel h2 span {
+  color: var(--color-acento);
+}
+
+.acceso__puntos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.acceso__puntos li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--color-panel-suave);
+  font-size: 0.95rem;
+}
+
+.acceso__puntos li strong {
+  color: var(--color-panel-texto);
+  display: block;
+  font-size: 0.98rem;
+}
+
+.acceso__puntos .icono {
+  color: var(--color-acento);
+  margin-top: 2px;
+}
+
+.acceso__mini {
+  margin-top: auto;
+  border: 1px solid var(--color-panel-borde);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.03);
+  padding: 8px;
+}
+
+.acceso__mini .uml .caja {
+  fill: #151b3a;
+  stroke: #3a4374;
+}
+
+.acceso__mini .uml .cabecera {
+  fill: #222b5c;
+}
+
+.acceso__mini .uml text {
+  fill: #e8ebfa;
+}
+
+.acceso__mini .uml .mult {
+  fill: #9aa3c7;
+}
+
+.acceso__mini .uml .rel {
+  stroke: #9aa3c7;
+}
+
+.acceso__mini .uml .rombo {
+  fill: #9aa3c7;
+}
+
+.acceso__lado {
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 48px);
+  background: var(--puntos), var(--color-fondo);
+}
+
 .tarjeta-acceso {
-  max-width: 26rem;
-  margin: 2rem auto;
-  padding: 1.5rem;
-  background: #fff;
-  border: 1px solid var(--color-borde);
-  border-radius: 0.5rem;
-}
-
-.tarjeta-acceso h1 {
-  margin-top: 0;
-  font-size: 1.5rem;
-}
-
-.tarjeta-acceso form .boton {
   width: 100%;
+  max-width: 440px;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: 20px;
+  box-shadow: var(--sombra-2);
+  padding: clamp(22px, 4vw, 36px);
+  display: grid;
+  gap: 22px;
 }
 
-@media (max-width: 30rem) {
-  .tarjeta-acceso {
-    margin: 1rem auto;
-    padding: 1rem;
+.tarjeta-acceso__cabecera {
+  display: grid;
+  gap: 6px;
+}
+
+.tarjeta-acceso__cabecera h1 {
+  font-size: 1.7rem;
+  font-weight: 800;
+}
+
+.tarjeta-acceso__cabecera p {
+  color: var(--color-texto-suave);
+}
+
+.tarjeta-acceso form {
+  display: grid;
+  gap: 16px;
+}
+
+.tarjeta-acceso__pie {
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--color-texto-suave);
+  padding-top: 18px;
+  border-top: 1px solid var(--color-borde);
+}
+
+.tarjeta-acceso__pie a {
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .acceso {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .acceso__lado {
+    place-items: start center;
+  }
+  .acceso__panel {
+    padding: 22px 20px;
+    gap: 8px;
+  }
+  .acceso__panel h2 {
+    font-size: 1.25rem;
+    max-width: none;
+  }
+  .acceso__puntos,
+  .acceso__mini {
+    display: none;
   }
 }

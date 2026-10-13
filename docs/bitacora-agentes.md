@@ -92,3 +92,8 @@ Solo agregar entradas al final. Formato:
 - Pruebas: 6 mensajes de contrato verificados tal cual sobre el servidor real; servidor detenido al terminar.
 - Decisiones o dudas: las capturas de pantalla del navegador siguen pendientes para el usuario (no hay navegador en este entorno); el marcado del PLAN.md refleja el estado real de las 36 pruebas y las 17 tareas.
 - Siguiente paso: revisión del usuario; aplicar cambios a documentacion.md y decidir migración a Supabase.
+
+## 2026-10-13 · Revisión · Interfaz v2
+- Archivos: docs/interfaz-v2/PLAN.md, docs/interfaz-v2/maqueta.html, AGENTS.md (sección Interfaz v2).
+- Qué se hizo: revisión de main. La lógica de CU01/CU02 está completa (36 pruebas en verde, verificadas de nuevo). La interfaz quedó mínima porque el plan v1 pedía «lo justo»: sin marca, sin navegación completa, sin HTMX ni Alpine. Se creó la maqueta de referencia y el plan v2 (5 agentes, 3 olas, 11 tareas, 23 pruebas nuevas).
+- Siguiente paso: A5 ejecuta V0.1–V0.3 (sistema visual) en la rama feat/v2-a5-sistema.

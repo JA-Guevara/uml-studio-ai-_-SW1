@@ -1,0 +1,71 @@
+{% load static %}
+<figure class="lienzo" style="margin:0" aria-label="Ejemplo de diagrama de clases UML editado en tiempo real">
+  <div class="lienzo__barra">
+    <span class="puntos"><i></i><i></i><i></i></span>
+    <span>Sistema de salud · Diagrama de clases</span>
+    <span class="presentes">
+      <span style="background:var(--color-acento)">LR</span>
+      <span style="background:var(--color-primario)">AP</span>
+    </span>
+  </div>
+  <div class="lienzo__area">
+    <svg class="uml" viewBox="0 0 520 330" role="img" aria-label="Clase Paciente relacionada con Consulta, y Medico con Consulta; Luis edita Consulta con bloqueo">
+      <!-- Clase Paciente -->
+      <g transform="translate(18,24)">
+        <rect class="caja" width="150" height="112" rx="8"/>
+        <path class="cabecera" d="M0 8a8 8 0 0 1 8-8h134a8 8 0 0 1 8 8v20H0Z"/>
+        <text class="titulo" x="75" y="19" text-anchor="middle">Paciente</text>
+        <line class="div" x1="0" y1="28" x2="150" y2="28"/>
+        <text x="10" y="47">- id: UUID</text>
+        <text x="10" y="63">- nombre: String</text>
+        <text x="10" y="79">- ci: String</text>
+        <line class="div" x1="0" y1="88" x2="150" y2="88"/>
+        <text x="10" y="104">+ edad(): int</text>
+      </g>
+      <!-- Clase Medico -->
+      <g transform="translate(352,24)">
+        <rect class="caja" width="150" height="96" rx="8"/>
+        <path class="cabecera" d="M0 8a8 8 0 0 1 8-8h134a8 8 0 0 1 8 8v20H0Z"/>
+        <text class="titulo" x="75" y="19" text-anchor="middle">Medico</text>
+        <line class="div" x1="0" y1="28" x2="150" y2="28"/>
+        <text x="10" y="47">- id: UUID</text>
+        <text x="10" y="63">- matricula: String</text>
+        <line class="div" x1="0" y1="72" x2="150" y2="72"/>
+        <text x="10" y="88">+ agenda(): List</text>
+      </g>
+      <!-- Clase Consulta (Bloqueada por Luis) -->
+      <g transform="translate(185,196)">
+        <rect class="bloqueo" x="-8" y="-8" width="166" height="118" rx="12"/>
+        <rect class="caja" width="150" height="102" rx="8"/>
+        <path class="cabecera" d="M0 8a8 8 0 0 1 8-8h134a8 8 0 0 1 8 8v20H0Z"/>
+        <text class="titulo" x="75" y="19" text-anchor="middle">Consulta</text>
+        <line class="div" x1="0" y1="28" x2="150" y2="28"/>
+        <text x="10" y="47">- fecha: LocalDate</text>
+        <text x="10" y="63">- motivo: String</text>
+        <line class="div" x1="0" y1="72" x2="150" y2="72"/>
+        <text x="10" y="90">+ cerrar(): void</text>
+      </g>
+      <!-- Relación Paciente -> Consulta -->
+      <path class="rel" d="M93 136 V166 H230 V196"/>
+      <path class="rombo" d="M93 136 l6 9 -6 9 -6 -9Z"/>
+      <text class="mult" x="100" y="174">1</text>
+      <text class="mult" x="236" y="190">0..*</text>
+      <!-- Relación Medico -> Consulta -->
+      <path class="rel" d="M427 120 V166 H290 V196"/>
+      <text class="mult" x="433" y="138">1</text>
+      <text class="mult" x="296" y="190">0..*</text>
+      <!-- Cursor Luis editando Consulta -->
+      <g transform="translate(330,284)">
+        <path class="cursor" d="M0 0 L0 16 L4.5 12 L8 19 L11 17.5 L7.5 11 L13 11Z"/>
+        <rect class="chip" x="14" y="12" width="96" height="20" rx="10"/>
+        <text class="chip-texto" x="62" y="26" text-anchor="middle">Luis editando</text>
+      </g>
+      <!-- Cursor Ana -->
+      <g transform="translate(150,64)">
+        <path class="cursor-2" d="M0 0 L0 16 L4.5 12 L8 19 L11 17.5 L7.5 11 L13 11Z"/>
+        <rect class="chip-2" x="14" y="12" width="40" height="20" rx="10"/>
+        <text class="chip-texto" x="34" y="26" text-anchor="middle">Ana</text>
+      </g>
+    </svg>
+  </div>
+</figure>

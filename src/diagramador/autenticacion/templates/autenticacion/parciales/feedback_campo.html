@@ -1,0 +1,18 @@
+{% load static %}
+{% for e in errores %}
+  <span class="campo__error">
+    {% include 'components/icono.html' with nombre='alerta' clase='icono--sm' %}
+    <span>
+      {{ e }}
+      {% if 'ya está registrado' in e %}
+        <a href="{% url 'autenticacion:iniciar_sesion' %}">¿Quieres iniciar sesión?</a>
+      {% endif %}
+    </span>
+  </span>
+{% endfor %}
+{% if ok %}
+  <span class="campo__ok">
+    {% include 'components/icono.html' with nombre='check' clase='icono--sm' %}
+    <span>{{ ok }}</span>
+  </span>
+{% endif %}
