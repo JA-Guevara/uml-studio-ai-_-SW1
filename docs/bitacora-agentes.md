@@ -64,3 +64,17 @@ Solo agregar entradas al final. Formato:
 - Pruebas: cliente de prueba con ROOT_URLCONF temporal (nombres de contrato): GET / → 200, botones presentes, id=contenido, sin cerrar_sesion en anónima; render de registro.html con label id_nombre y login.html con id_correo + next oculto.
 - Decisiones o dudas: como las rutas de contrato aún no existen (A3/A4 en Ola 2), la verificación de páginas completas se delega a test_registro/test_login y a A6; en la rama de A5 se usó un conf temporal solo para la comprobación.
 - Siguiente paso: Ola 2 — A3 registro y A4 sesión; A5 queda mergeada como parte de la Ola 1.
+
+## 2026-10-12 · A3 Registro · T3.1–T3.2
+- Archivos: features/registrar_usuario/{services,forms,views,urls}.py, tests/test_registro.py, docs/autenticacion/CU01-registrar-usuario.md.
+- Qué se hizo: DatosRegistro frozen con password repr=False; RegistrarUsuarioService con validar_correo, transaction.atomic e IntegrityError→CorreoYaRegistrado; RegistroForm con clean_nombre/clean_correo/clean (confirmación + validate_password)/a_datos; RegistroView con dispatch anti-duplicado, sensitive_post_parameters, csrf_protect y never_cache; ruta registro/registrar_usuario; 11 casos de prueba.
+- Pruebas: en la rama A3, 6/11 pasan (las 5 HTTP dependen de la ruta iniciar_sesion de A4). Tras merge a main: 11/11.
+- Decisiones o dudas: como login.html y registro.html se enlazan mutuamente, ninguna rama pasa sola al 100%; la verificación completa se hace tras unir A3 y A4 (apuntado en el merge de Ola 2).
+- Siguiente paso: A4 Sesión.
+
+## 2026-10-12 · A4 Sesión · T4.1–T4.3
+- Archivos: infrastructure/intentos_acceso.py, features/iniciar_sesion/{forms,services,views,urls}.py, features/cerrar_sesion/{views,urls}.py, tests/test_login.py, tests/test_logout.py, ADR-003, docs/autenticacion/CU02-iniciar-cerrar-sesion.md.
+- Qué se hizo: RegistroIntentos con clave sha256, expiración 15 min e inyección de caché; LoginForm; AutenticacionService (autenticar/crear_sesion/iniciar_sesion/cerrar_sesion) con bloqueo previo y limpieza al acertar; AutenticacionView con _url_siguiente seguro y 429 en bloqueo; CerrarSesionView solo POST con mensaje de contrato; 15 casos de prueba.
+- Pruebas: en la rama A4, 8/15 (el resto depende de la ruta registro de A3). Tras merge a main: 36/36 del módulo completo (incluye login/logout).
+- Decisiones o dudas: fallback de next con resolve_url(LOGIN_REDIRECT_URL); el único cruce permitido cerrar_sesion→iniciar_sesion.services se mantuvo.
+- Siguiente paso: Ola 3 — A6 verifica todo unido en main.

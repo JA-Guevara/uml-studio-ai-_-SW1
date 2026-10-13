@@ -1,6 +1,6 @@
 # CU02 · Iniciar y cerrar sesión
 
-Responsable: A4 Sesión. Completar al cerrar cada tarea.
+Responsable: A4 Sesión (T4.1–T4.3).
 
 ## Iniciar sesión — `/autenticacion/login/`
 
@@ -8,27 +8,29 @@ Responsable: A4 Sesión. Completar al cerrar cada tarea.
 
 | Capa | Análisis | Código |
 |---|---|---|
-| Frontera | LoginUI | login.html + LoginForm |
-| Vista | AutenticacionView | AutenticacionView.get / post |
-| Control | AutenticacionCtr | AutenticacionService |
-| Entidad | Usuario · Sesion | Usuario + django_session + RegistroIntentos |
+| Frontera | LoginUI | `templates/autenticacion/login.html` + `LoginForm` (`features/iniciar_sesion/forms.py`) |
+| Vista | AutenticacionView | `features/iniciar_sesion/views.py` |
+| Control | AutenticacionCtr | `AutenticacionService` (`features/iniciar_sesion/services.py`) |
+| Entidad | Usuario · Sesion | Usuario + `django_session` + `RegistroIntentos` (`infrastructure/intentos_acceso.py`) |
 
 ### Flujos cubiertos
 
-- [ ] 3a · Credenciales incorrectas: mensaje genérico, sin decir qué dato falló; suma un intento.
-- [ ] 3b · Cinco fallos seguidos con el mismo correo: 429 y aviso de 15 minutos, aunque la contraseña sea correcta.
-- [ ] Cuenta inactiva: mismo mensaje genérico que 3a.
-- [ ] next externo (https://otro-sitio): se ignora y se usa LOGIN_REDIRECT_URL.
-- [ ] 2a/2b · Continuar con Google: fuera de alcance de este plan.
+- [x] Principal · GET muestra form; POST correcto crea sesión (clave rotada) y redirige a next seguro o LOGIN_REDIRECT_URL.
+- [x] 3a · Credenciales incorrectas: mensaje genérico "Correo o contraseña incorrectos."; suma un intento.
+- [x] 3b · Cinco fallos seguidos: 429 y "Demasiados intentos fallidos. Vuelve a intentarlo en 15 minutos." aunque la contraseña sea correcta.
+- [x] Cuenta inactiva: mismo mensaje genérico que 3a (user_can_authenticate).
+- [x] next externo (https://evil.example): se ignora y se usa LOGIN_REDIRECT_URL; next='/diagramas/' se respeta.
+- [x] Correo con mayúsculas inicia sesión (get_by_natural_key normaliza).
+- [x] Un login correcto reinicia el contador.
+- [x] La clave de `RegistroIntentos` no contiene el correo en claro (sha256).
+- [x] 2a/2b · Continuar con Google: fuera de alcance de este plan.
 
 ### Decisiones
 
-- (pendiente)
-
-### Evidencia
-
-- Salida de pytest:
-- Captura:
+- No se usa `AuthenticationForm`: el bloqueo y los mensajes viven en el servicio (contrato 4.3).
+- `_url_siguiente` valida con `url_has_allowed_host_and_scheme`; el fallback usa `resolve_url(LOGIN_REDIRECT_URL)`.
+- AccesoBloqueado responde 429; CredencialesInvalidas responde 200 con error general.
+- `authenticate(request, correo=…, password=…)`: USERNAME_FIELD='correo'.
 
 ## Cerrar sesión — `/autenticacion/logout/`
 
@@ -36,22 +38,24 @@ Responsable: A4 Sesión. Completar al cerrar cada tarea.
 
 | Capa | Análisis | Código |
 |---|---|---|
-| Frontera | LoginUI.cerrarSesion() | Botón POST en navbar.html |
-| Vista | AutenticacionView | CerrarSesionView.post |
-| Control | AutenticacionCtr | AutenticacionService.cerrar_sesion |
-| Entidad | Sesion | django_session |
+| Frontera | LoginUI.cerrarSesion() | Botón POST en `inicio/templates/components/navbar.html` |
+| Vista | CerrarSesionView | `features/cerrar_sesion/views.py` |
+| Control | AutenticacionCtr | `AutenticacionService.cerrar_sesion` |
+| Entidad | Sesion | `django_session` (flush) |
 
 ### Flujos cubiertos
 
-- [ ] GET a /logout/: 405, nunca cierra sesión (evita cierres por enlaces o imágenes).
-- [ ] POST sin token CSRF: 403.
-- [ ] Visitante sin sesión hace POST: también redirige al login, sin error.
+- [x] Principal · POST con CSRF → logout(), mensaje "Sesión cerrada." e 302 a login.
+- [x] GET a /logout/: 405 y la sesión sigue (`http_method_names = ['post']`).
+- [x] POST sin token CSRF: 403 (cliente con enforce_csrf_checks).
+- [x] Visitante sin sesión hace POST: también redirige al login, sin error.
+- [x] La navbar con sesión contiene un `<form method="post">` hacia cerrar_sesion.
 
 ### Decisiones
 
-- (pendiente)
+- Único cruce entre cortes: cerrar_sesion/views.py importa `AutenticacionService` desde `..iniciar_sesion.services` (13.2 no define services.py en cerrar_sesion).
 
 ### Evidencia
 
-- Salida de pytest:
-- Captura:
+- `pytest tests/test_login.py tests/test_logout.py` → 15 passed (suite completa de módulo: 36 passed, 2026-10-12).
+- Captura: pendiente (T6.2).
