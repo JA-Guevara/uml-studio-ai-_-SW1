@@ -58,3 +58,9 @@ name = "Utilidades técnicas sin negocio"
 type = "forbidden"
 source_modules = ["diagramador.config.utils"]
 forbidden_modules = ["diagramador.inicio", "diagramador.autenticacion", "diagramador.diagramas", "diagramador.colaboracion", "diagramador.asistente_ia", "diagramador.intercambio_xmi", "diagramador.generacion", "diagramador.bitacora"]
+
+[[tool.importlinter.contracts]]
+name = "Autenticacion sin otros modulos del negocio"
+type = "forbidden"
+source_modules = ["diagramador.autenticacion"]
+forbidden_modules = ["diagramador.diagramas", "diagramador.colaboracion", "diagramador.asistente_ia", "diagramador.intercambio_xmi", "diagramador.generacion", "diagramador.bitacora"]

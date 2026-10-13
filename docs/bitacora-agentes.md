@@ -78,3 +78,10 @@ Solo agregar entradas al final. Formato:
 - Pruebas: en la rama A4, 8/15 (el resto depende de la ruta registro de A3). Tras merge a main: 36/36 del módulo completo (incluye login/logout).
 - Decisiones o dudas: fallback de next con resolve_url(LOGIN_REDIRECT_URL); el único cruce permitido cerrar_sesion→iniciar_sesion.services se mantuvo.
 - Siguiente paso: Ola 3 — A6 verifica todo unido en main.
+
+## 2026-10-12 · A6 QA e integración · T6.1–T6.3
+- Archivos: pyproject.toml ([tool.importlinter] contrato nuevo), docs/autenticacion/cambios-documentacion-v3.md, docs/autenticacion/README.md, docs/autenticacion/{CU01,CU02}.md, docs/arquitectura/decisiones/ADR-003.
+- Qué se hizo: unión de A1, A2, A5, A3 y A4 en main (A3 y A4 juntos porque sus plantillas se enlazan); ajuste de pruebas tras el merge (fixture cliente_csrf, aserciones sin assertTemplateUsed); contrato forbidden 'Autenticacion sin otros modulos del negocio'; recorrido de punta a punta con los 6 mensajes de contrato; cierre de documentación de CU01/CU02/interfaz/modelo y cambios para documentacion.md.
+- Pruebas: manage.py check → 0 issues; ruff check . → All checks passed; lint-imports → 3 contracts kept, 0 broken; makemigrations --check → No changes detected; pytest autenticacion → 36 passed; punta a punta → registro_ok, correo_existente, no_coinciden, login_navbar, logout, bloqueo y credenciales OK.
+- Decisiones o dudas: A6 fusionó A3 y A4 en la misma sesión porque ninguna rama pasaba sola (enlaces cruzados registro↔login); se documenta como desviación del orden A3→A4 sin cambiar contratos. Capturas de navegador y migración a Supabase quedan pendientes del usuario.
+- Siguiente paso: PAQ-01 CU01/CU02 completados. Capturas manuales (T6.2) y aplicación de los cambios a documentacion.md de OneDrive por parte del usuario.
