@@ -31,4 +31,5 @@ Responsable: A3 Registro (T3.1, T3.2).
 ### Evidencia
 
 - `pytest src/diagramador/autenticacion/tests/test_registro.py` → 11 passed (suite completa de módulo: 36 passed, 2026-10-12).
-- Captura: pendiente (T6.2).
+- Servidor real (runserver 127.0.0.1:8765, 2026-10-12): registro desde el navegador HTTP crea la cuenta y muestra "Cuenta creada. Ya puedes iniciar sesión."; correo repetido y contraseñas distintas muestran sus mensajes de campo.
+- Captura: pendiente para el usuario.

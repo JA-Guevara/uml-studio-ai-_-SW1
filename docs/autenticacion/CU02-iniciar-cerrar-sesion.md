@@ -58,4 +58,5 @@ Responsable: A4 Sesión (T4.1–T4.3).
 ### Evidencia
 
 - `pytest tests/test_login.py tests/test_logout.py` → 15 passed (suite completa de módulo: 36 passed, 2026-10-12).
-- Captura: pendiente (T6.2).
+- Servidor real (runserver 127.0.0.1:8765, 2026-10-12): login con correo en mayúsculas y nombre en la navbar; logout por POST con "Sesión cerrada."; GET logout → 405; cinco fallos y sexto intento → 429 con el mensaje de bloqueo; credenciales incorrectas con mensaje genérico.
+- Captura: pendiente para el usuario.

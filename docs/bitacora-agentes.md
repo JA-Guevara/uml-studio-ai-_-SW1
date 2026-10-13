@@ -85,3 +85,10 @@ Solo agregar entradas al final. Formato:
 - Pruebas: manage.py check → 0 issues; ruff check . → All checks passed; lint-imports → 3 contracts kept, 0 broken; makemigrations --check → No changes detected; pytest autenticacion → 36 passed; punta a punta → registro_ok, correo_existente, no_coinciden, login_navbar, logout, bloqueo y credenciales OK.
 - Decisiones o dudas: A6 fusionó A3 y A4 en la misma sesión porque ninguna rama pasaba sola (enlaces cruzados registro↔login); se documenta como desviación del orden A3→A4 sin cambiar contratos. Capturas de navegador y migración a Supabase quedan pendientes del usuario.
 - Siguiente paso: PAQ-01 CU01/CU02 completados. Capturas manuales (T6.2) y aplicación de los cambios a documentacion.md de OneDrive por parte del usuario.
+
+## 2026-10-12 · A6 QA e integración · T6.2 (servidor real)
+- Archivos: ninguno nuevo; PLAN.md §§7–8 con los 66 checkboxes marcados.
+- Qué se hizo: runserver en 127.0.0.1:8765 y recorrido manual por HTTP con curl (cookies + CSRF): GET / con botones; GET/POST registro con los mensajes registro_ok, correo_existente y no_coinciden (cookie messages + render en login); login con correo en mayúsculas mostrando el nombre en la navbar; logout 302 con cookie messages ("Sesión cerrada."); GET logout → 405; cinco fallos y sexto intento → 429 con el mensaje de bloqueo; credenciales incorrectas con mensaje genérico.
+- Pruebas: 6 mensajes de contrato verificados tal cual sobre el servidor real; servidor detenido al terminar.
+- Decisiones o dudas: las capturas de pantalla del navegador siguen pendientes para el usuario (no hay navegador en este entorno); el marcado del PLAN.md refleja el estado real de las 36 pruebas y las 17 tareas.
+- Siguiente paso: revisión del usuario; aplicar cambios a documentacion.md y decidir migración a Supabase.

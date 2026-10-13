@@ -1,4 +1,4 @@
-# Plan Autenticación PAQ-01 — plan de trabajo multiagente
+﻿# Plan Autenticación PAQ-01 — plan de trabajo multiagente
 
 Versión 1.0 · 2026-10-12 · Alcance: CU01 Registrar usuario · CU02 Iniciar y cerrar sesión (correo y contraseña)
 
@@ -578,54 +578,54 @@ Capa: Presentación · Acción: crear · Traza: 13.6
 
 ### `autenticacion/tests/conftest.py` (A0 Arquitecto)
 
-- [ ] fixture password_valida → 'Diagrama-UML-2026'
-- [ ] fixture crear_usuario(correo='ana@uagrm.edu.bo', nombre='Ana Pérez', password=…, **campos) → fábrica que usa get_user_model().objects.create_user
-- [ ] fixture cliente_csrf → Client(enforce_csrf_checks=True)
-- [ ] fixture autouse limpiar_cache → cache.clear() antes de cada prueba
+- [x] fixture password_valida → 'Diagrama-UML-2026'
+- [x] fixture crear_usuario(correo='ana@uagrm.edu.bo', nombre='Ana Pérez', password=…, **campos) → fábrica que usa get_user_model().objects.create_user
+- [x] fixture cliente_csrf → Client(enforce_csrf_checks=True)
+- [x] fixture autouse limpiar_cache → cache.clear() antes de cada prueba
 
 ### `autenticacion/tests/test_reglas_registro.py` (A1 Dominio)
 
-- [ ] normalizar_correo('  Ana@UAGRM.edu.BO ') == 'ana@uagrm.edu.bo'
-- [ ] normalizar_nombre('  Ana   Pérez ') == 'Ana Pérez'
-- [ ] validar_nombre('A') y un nombre de 121 caracteres lanzan DatosRegistroInvalidos con campo 'nombre'
-- [ ] validar_confirmacion distintas lanza; iguales no
-- [ ] debe_bloquearse(4) es False; debe_bloquearse(5) es True
-- [ ] El módulo domain no importa django (lo vigila import-linter)
+- [x] normalizar_correo('  Ana@UAGRM.edu.BO ') == 'ana@uagrm.edu.bo'
+- [x] normalizar_nombre('  Ana   Pérez ') == 'Ana Pérez'
+- [x] validar_nombre('A') y un nombre de 121 caracteres lanzan DatosRegistroInvalidos con campo 'nombre'
+- [x] validar_confirmacion distintas lanza; iguales no
+- [x] debe_bloquearse(4) es False; debe_bloquearse(5) es True
+- [x] El módulo domain no importa django (lo vigila import-linter)
 
 ### `autenticacion/tests/test_registro.py` (A3 Registro)
 
-- [ ] create_user guarda correo en minúsculas, id UUID, is_active True y password que empieza con 'pbkdf2_sha256$'
-- [ ] create_superuser marca is_staff e is_superuser
-- [ ] RegistrarUsuarioService.registrar crea el usuario
-- [ ] Registrar 'ANA@uagrm.edu.bo' cuando existe 'ana@uagrm.edu.bo' lanza CorreoYaRegistrado
-- [ ] repr(DatosRegistro) no contiene la contraseña
-- [ ] GET /autenticacion/registro/ → 200 con registro.html
-- [ ] POST válido → 302 a login, mensaje 'Cuenta creada…' y usuario en BD
-- [ ] POST con contraseñas distintas → 200, error en confirmacion, sin usuario
-- [ ] POST con '12345678' → error en password
-- [ ] POST con correo existente → error en correo
-- [ ] Usuario autenticado que abre /registro/ → 302 a LOGIN_REDIRECT_URL
+- [x] create_user guarda correo en minúsculas, id UUID, is_active True y password que empieza con 'pbkdf2_sha256$'
+- [x] create_superuser marca is_staff e is_superuser
+- [x] RegistrarUsuarioService.registrar crea el usuario
+- [x] Registrar 'ANA@uagrm.edu.bo' cuando existe 'ana@uagrm.edu.bo' lanza CorreoYaRegistrado
+- [x] repr(DatosRegistro) no contiene la contraseña
+- [x] GET /autenticacion/registro/ → 200 con registro.html
+- [x] POST válido → 302 a login, mensaje 'Cuenta creada…' y usuario en BD
+- [x] POST con contraseñas distintas → 200, error en confirmacion, sin usuario
+- [x] POST con '12345678' → error en password
+- [x] POST con correo existente → error en correo
+- [x] Usuario autenticado que abre /registro/ → 302 a LOGIN_REDIRECT_URL
 
 ### `autenticacion/tests/test_login.py` (A4 Sesión)
 
-- [ ] GET /autenticacion/login/ → 200 con login.html
-- [ ] POST correcto → 302 a LOGIN_REDIRECT_URL y '_auth_user_id' en la sesión
-- [ ] La clave de sesión cambia al iniciar sesión (sin fijación)
-- [ ] POST con contraseña mala → 200, 'Correo o contraseña incorrectos.' y sin sesión
-- [ ] Usuario inactivo → mismo mensaje genérico
-- [ ] Correo con mayúsculas inicia sesión
-- [ ] 5 fallos y el 6.º intento, aun correcto → 429 con mensaje de bloqueo
-- [ ] Un login correcto reinicia el contador
-- [ ] next='/diagramas/' se respeta; next='https://evil.example' se ignora
-- [ ] RegistroIntentos._clave no contiene el correo en claro
+- [x] GET /autenticacion/login/ → 200 con login.html
+- [x] POST correcto → 302 a LOGIN_REDIRECT_URL y '_auth_user_id' en la sesión
+- [x] La clave de sesión cambia al iniciar sesión (sin fijación)
+- [x] POST con contraseña mala → 200, 'Correo o contraseña incorrectos.' y sin sesión
+- [x] Usuario inactivo → mismo mensaje genérico
+- [x] Correo con mayúsculas inicia sesión
+- [x] 5 fallos y el 6.º intento, aun correcto → 429 con mensaje de bloqueo
+- [x] Un login correcto reinicia el contador
+- [x] next='/diagramas/' se respeta; next='https://evil.example' se ignora
+- [x] RegistroIntentos._clave no contiene el correo en claro
 
 ### `autenticacion/tests/test_logout.py` (A4 Sesión)
 
-- [ ] GET /autenticacion/logout/ → 405 y la sesión sigue
-- [ ] POST autenticado → 302 a login, sesión sin '_auth_user_id' y mensaje 'Sesión cerrada.'
-- [ ] POST sin token con cliente_csrf → 403
-- [ ] POST sin sesión → 302 a login sin error
-- [ ] La navbar con sesión contiene un form POST hacia cerrar_sesion
+- [x] GET /autenticacion/logout/ → 405 y la sesión sigue
+- [x] POST autenticado → 302 a login, sesión sin '_auth_user_id' y mensaje 'Sesión cerrada.'
+- [x] POST sin token con cliente_csrf → 403
+- [x] POST sin sesión → 302 a login sin error
+- [x] La navbar con sesión contiene un form POST hacia cerrar_sesion
 
 ## 8. Tarjetas de tarea
 
@@ -641,8 +641,8 @@ Capa: Presentación · Acción: crear · Traza: 13.6
   3. Commit inicial 'chore: esqueleto del monolito modular'.
   4. Crear una rama por agente desde main (ver tabla de agentes).
 - Listo cuando:
-  - [ ] git log muestra el commit inicial
-  - [ ] git check-ignore .env devuelve .env
+  - [x] git log muestra el commit inicial
+  - [x] git check-ignore .env devuelve .env
 - Comandos:
 
 ```powershell
@@ -674,9 +674,9 @@ git commit -m "chore: esqueleto del monolito modular"
   8. Retirar con git rm (con confirmación del usuario): application/ completo (incluye ports/ y use_cases/cerrar_sesion.py), infrastructure/persistence/, infrastructure/identity/.
   9. Crear vacíos con docstring: domain/reglas_acceso.py, infrastructure/intentos_acceso.py, admin.py, templates/autenticacion/{registro,login}.html, static/autenticacion/css/autenticacion.css, tests/test_*.py.
 - Listo cuando:
-  - [ ] El árbol de autenticacion coincide con la 13.2
-  - [ ] manage.py check sin errores
-  - [ ] ruff check . sin errores
+  - [x] El árbol de autenticacion coincide con la 13.2
+  - [x] manage.py check sin errores
+  - [x] ruff check . sin errores
 - Comandos:
 
 ```powershell
@@ -696,7 +696,7 @@ git commit -m "chore: esqueleto del monolito modular"
   1. Escribir las cuatro fixtures del contrato de pruebas.
   2. crear_usuario importa el modelo con get_user_model() dentro de la fixture para no fallar antes de que exista.
 - Listo cuando:
-  - [ ] pytest --collect-only no falla
+  - [x] pytest --collect-only no falla
 - Comandos:
 
 ```powershell
@@ -715,7 +715,7 @@ git commit -m "chore: esqueleto del monolito modular"
   1. Revisar AGENTS.md y PLAN.md generados y ajustarlos si cambió algo en T0.2.
   2. Confirmar que cada agente sabe cuáles son sus archivos.
 - Listo cuando:
-  - [ ] Cada archivo de código tiene exactamente un dueño en PLAN.md
+  - [x] Cada archivo de código tiene exactamente un dueño en PLAN.md
 - Documentar en:
   - `docs/bitacora-agentes.md (primera entrada)`
 
@@ -733,8 +733,8 @@ git commit -m "chore: esqueleto del monolito modular"
   3. Escribir test_reglas_registro.py (sin base de datos).
   4. Publicar primero: A2 y A3 importan estas funciones.
 - Listo cuando:
-  - [ ] pytest test_reglas_registro.py verde
-  - [ ] lint-imports: 'Dominio sin Django ni infraestructura' se mantiene
+  - [x] pytest test_reglas_registro.py verde
+  - [x] lint-imports: 'Dominio sin Django ni infraestructura' se mantiene
 - Comandos:
 
 ```powershell
@@ -757,7 +757,7 @@ git commit -m "chore: esqueleto del monolito modular"
   2. Reexportar Usuario en infrastructure/models/__init__.py y en models.py.
   3. Si A1 aún no entregó reglas_registro.py, usar las firmas de contrato y esperar su merge para generar la migración.
 - Listo cuando:
-  - [ ] from diagramador.autenticacion.models import Usuario funciona en manage.py shell
+  - [x] from diagramador.autenticacion.models import Usuario funciona en manage.py shell
 - Comandos:
 
 ```powershell
@@ -780,7 +780,7 @@ git commit -m "chore: esqueleto del monolito modular"
   2. CACHES LocMem en dev y Redis en prod.
   3. Agregar redis a dependencies.
 - Listo cuando:
-  - [ ] manage.py check sin errores con settings.dev
+  - [x] manage.py check sin errores con settings.dev
 - Comandos:
 
 ```powershell
@@ -799,9 +799,9 @@ git commit -m "chore: esqueleto del monolito modular"
   3. migrate en SQLite y createsuperuser de prueba.
   4. Escribir admin.py y entrar a /admin/.
 - Listo cuando:
-  - [ ] 0001 crea autenticacion_usuario con id UUID y columna activo
-  - [ ] Superusuario entra a /admin/ con correo
-  - [ ] makemigrations --check sin cambios pendientes
+  - [x] 0001 crea autenticacion_usuario con id UUID y columna activo
+  - [x] Superusuario entra a /admin/ con correo
+  - [x] makemigrations --check sin cambios pendientes
 - Comandos:
 
 ```powershell
@@ -830,8 +830,8 @@ git commit -m "chore: esqueleto del monolito modular"
   3. Componentes campo y errores_formulario.
   4. Estilos globales con foco visible y colores de mensajes.
 - Listo cuando:
-  - [ ] / se ve con botones de acceso
-  - [ ] Tab recorre la navbar con foco visible
+  - [x] / se ve con botones de acceso
+  - [x] Tab recorre la navbar con foco visible
 - Comandos:
 
 ```powershell
@@ -851,8 +851,8 @@ git commit -m "chore: esqueleto del monolito modular"
   1. Usar solo el contexto de contrato (form, next).
   2. Probar con un form de Django falso en manage.py shell si las vistas aún no existen.
 - Listo cuando:
-  - [ ] Se ven bien a 400 px de ancho
-  - [ ] Cada input tiene label asociado
+  - [x] Se ven bien a 400 px de ancho
+  - [x] Cada input tiene label asociado
 - Documentar en:
   - `docs/autenticacion/interfaz.md (capturas cuando A3/A4 terminen)`
 
@@ -866,7 +866,7 @@ git commit -m "chore: esqueleto del monolito modular"
   1. DatosRegistro y RegistrarUsuarioService con las firmas de contrato.
   2. RegistroForm con clean_nombre, clean_correo, clean y a_datos.
 - Listo cuando:
-  - [ ] Pruebas de servicio de test_registro.py verdes
+  - [x] Pruebas de servicio de test_registro.py verdes
 - Comandos:
 
 ```powershell
@@ -887,8 +887,8 @@ git commit -m "chore: esqueleto del monolito modular"
   2. urls con el nombre de contrato.
   3. Completar los 11 casos de test_registro.py.
 - Listo cuando:
-  - [ ] test_registro.py verde completo
-  - [ ] Registro manual en el navegador termina en login con mensaje
+  - [x] test_registro.py verde completo
+  - [x] Registro manual en el navegador termina en login con mensaje
 - Comandos:
 
 ```powershell
@@ -905,7 +905,7 @@ git commit -m "chore: esqueleto del monolito modular"
 - Pasos:
   1. RegistroIntentos con caché inyectable y clave con sha256.
 - Listo cuando:
-  - [ ] Casos de RegistroIntentos en test_login.py verdes
+  - [x] Casos de RegistroIntentos en test_login.py verdes
 - Documentar en:
   - `docs/arquitectura/decisiones/ADR-003-bloqueo-por-intentos-en-cache.md`
 
@@ -922,8 +922,8 @@ git commit -m "chore: esqueleto del monolito modular"
   1. LoginForm, AutenticacionService y AutenticacionView según contrato.
   2. Completar los 10 casos de test_login.py.
 - Listo cuando:
-  - [ ] test_login.py verde
-  - [ ] El sexto intento muestra el bloqueo
+  - [x] test_login.py verde
+  - [x] El sexto intento muestra el bloqueo
 - Comandos:
 
 ```powershell
@@ -943,8 +943,8 @@ git commit -m "chore: esqueleto del monolito modular"
   1. CerrarSesionView solo POST.
   2. Completar los 5 casos de test_logout.py.
 - Listo cuando:
-  - [ ] test_logout.py verde
-  - [ ] GET a /logout/ da 405
+  - [x] test_logout.py verde
+  - [x] GET a /logout/ da 405
 - Comandos:
 
 ```powershell
@@ -963,8 +963,8 @@ git commit -m "chore: esqueleto del monolito modular"
   2. Agregar contrato forbidden: diagramador.autenticacion no importa diagramas, colaboracion, asistente_ia, intercambio_xmi, generacion ni bitacora.
   3. Correr todas las verificaciones.
 - Listo cuando:
-  - [ ] check, ruff, lint-imports y pytest de autenticacion en verde
-  - [ ] makemigrations --check sin cambios
+  - [x] check, ruff, lint-imports y pytest de autenticacion en verde
+  - [x] makemigrations --check sin cambios
 - Comandos:
 
 ```powershell
@@ -987,7 +987,7 @@ git commit -m "chore: esqueleto del monolito modular"
   4. Fallar 5 veces y comprobar el bloqueo.
   5. Tomar capturas para el Anexo B y el manual (15.2).
 - Listo cuando:
-  - [ ] Los 6 mensajes de contrato aparecen tal cual
+  - [x] Los 6 mensajes de contrato aparecen tal cual
 - Comandos:
 
 ```powershell
@@ -1006,7 +1006,7 @@ git commit -m "chore: esqueleto del monolito modular"
   1. Listar los cambios a llevar a documentacion.md (ver sección Cambios a la doc).
   2. Migrar a Supabase solo con confirmación explícita del usuario y activar RLS en las tablas nuevas.
 - Listo cuando:
-  - [ ] Cada CU del README tiene archivos, pruebas y evidencia
+  - [x] Cada CU del README tiene archivos, pruebas y evidencia
 - Documentar en:
   - `docs/autenticacion/cambios-documentacion-v3.md`
 
