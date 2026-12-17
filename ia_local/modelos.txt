@@ -1,5 +1,0 @@
-# Modelos de la IA local (uno por línea: nombre de Ollama). Los usa iniciar_ollama.ps1.
-# Pensados para una GPU de 4 GB y 16 GB de RAM.
-qwen2.5-coder:3b      # lenguaje: chat, texto a UML, recomendaciones (OLLAMA_MODELO)
-qwen3-vl:2b           # visión: foto de un diagrama a UML (OLLAMA_MODELO_VISION)
-nomic-embed-text      # embeddings para el RAG del asistente (OLLAMA_MODELO_EMBEDDING)

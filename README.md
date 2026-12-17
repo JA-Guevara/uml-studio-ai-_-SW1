@@ -2,7 +2,7 @@
 
 Herramienta CASE web colaborativa para diseñar diagramas de clases UML 2.5 en equipo, asistida por IA externa (local Ollama/LM Studio/Whisper o Gemini con rotación 429), intercambio XMI 1.1 con Enterprise Architect y generación coordinada de **Backend Spring Boot 3** + **App Móvil Flutter 3 (ThemeV2, offline y voz)**.
 
-Monolito modular en Django 6 (ASGI/Channels + PostgreSQL + Redis). Documentación técnica: [`docs/README.md`](docs/README.md).
+Monolito modular en Django 6 (ASGI/Channels + PostgreSQL + Redis). Documentación completa: [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md) · Reglas de trabajo: [`AGENTS.md`](AGENTS.md).
 
 ## Módulos activos
 | Paquete | App | Funcionalidades |
@@ -27,4 +27,4 @@ Monolito modular en Django 6 (ASGI/Channels + PostgreSQL + Redis). Documentació
 
 ## Despliegue en producción
 `deploy/nginx/diagramador.conf` y `deploy/systemd/diagramador.service` contienen las plantillas listas para AWS EC2 + Nginx + Daphne (`DJANGO_SETTINGS_MODULE=diagramador.config.settings.prod`).
-Los modelos y servidores de IA (Ollama, LM Studio, Whisper) corren fuera del proyecto y se conectan únicamente por variables de entorno en `.env`.
+Los modelos y servidores de IA (Ollama, LM Studio, Whisper) corren fuera del proyecto, en la carpeta hermana `..\ia-local`, y se conectan solo por variables de entorno en `.env`.

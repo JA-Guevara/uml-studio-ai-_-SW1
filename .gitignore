@@ -11,6 +11,3 @@ __pycache__/
 .import_linter_cache/
 *.egg-info/
 .tmp/
-
-# Binarios y modelos de la IA local
-ia_local/whisper/
