@@ -40,9 +40,9 @@ try {
     $env:RUN_GENERATED_FLUTTER = if ($Flutter -or $APK) { '1' } else { '0' }
     $env:RUN_GENERATED_APK = if ($APK) { '1' } else { '0' }
     Ejecutar $python @('-m', 'pytest', "--ds=$settings", '-q', '-rs')
-    $pruebasEditor = @(Get-ChildItem -LiteralPath 'src/diagramador/diagramas/tests' -Filter '*.test.cjs' | ForEach-Object FullName)
-    Ejecutar 'node' (@('--test') + $pruebasEditor)
-    Write-Host "`nPruebas automatizadas completadas. Revisar omisiones y la matriz de integración de docs/07-verificacion-entrega.md."
+    $pruebasEditor = @(Get-ChildItem -LiteralPath 'src/diagramador' -Recurse -Filter '*.test.cjs' | ForEach-Object FullName)
+    if ($pruebasEditor.Count -gt 0) { Ejecutar 'node' (@('--test') + $pruebasEditor) }
+    Write-Host "`nPruebas automatizadas completadas. Revisar las pruebas omitidas y la sección «Verificación» de docs/DOCUMENTACION.md."
 } finally {
     $env:RUN_GENERATED_INTEGRATION = $anteriorJava
     $env:RUN_GENERATED_FLUTTER = $anteriorFlutter
