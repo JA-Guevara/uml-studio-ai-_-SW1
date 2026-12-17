@@ -1,10 +1,7 @@
-from diagramador.colaboracion.infrastructure.models.colaboracion import (
-    ColaboradorDiagrama,
-    EnlaceCompartido,
-    InvitacionColaboracion,
-    Notificacion,
-    SuscripcionPush,
-)
+from .colaborador import ColaboradorDiagrama
+from .enlace import EnlaceCompartido
+from .invitacion import InvitacionColaboracion
+from .notificacion import Notificacion, SuscripcionPush
 
 __all__ = [
     "ColaboradorDiagrama",
