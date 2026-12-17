@@ -5,7 +5,7 @@
 // Se mezcla en el componente Alpine 'editorUML' de diagramas/lienzo/editor_uml.js.
 // =====================================================================
 
-window.asistenteEditorUML = () => ({
+globalThis.asistenteEditorUML = () => ({
     // Asistente IA Dual (Personal 1-a-1 + Chat Grupal estilo WhatsApp con @IA) y Tour
     proveedorIa: 'gemini',
     canalChat: 'grupal',

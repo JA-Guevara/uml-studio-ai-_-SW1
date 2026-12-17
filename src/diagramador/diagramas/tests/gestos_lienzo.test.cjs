@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {test} = require('node:test');
 
-const fuente = fs.readFileSync(path.join(__dirname,'../static/diagramas/lienzo/editor_uml.js'),'utf8');
+const fuente = require('./fuente_editor.cjs')();
 function setup(fetch = async () => {throw new Error("unexpected fetch");}) {
   let factory, objetivo = null;
   const avisos = [], guardados = [], locks = [];

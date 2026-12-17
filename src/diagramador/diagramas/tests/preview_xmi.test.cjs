@@ -6,7 +6,7 @@ const {test} = require('node:test');
 
 function crearEditor(fetch) {
   let factory;
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static/diagramas/lienzo/editor_uml.js'), 'utf8'), {
+  vm.runInNewContext(require('./fuente_editor.cjs')(), {
     document: {addEventListener: (_, cb) => cb()},
     Alpine: {data: (_, f) => {factory = f;}},
     fetch,

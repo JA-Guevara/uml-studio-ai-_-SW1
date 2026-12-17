@@ -6,7 +6,7 @@
 document.addEventListener('alpine:init', () => {
   Alpine.data('editorUML', () => ({
     // Estado y métodos del asistente IA (chat, voz, imagen): asistente_ia/static/asistente_ia/js/asistente_editor.js
-    ...window.asistenteEditorUML(),
+    ...globalThis.asistenteEditorUML(),
     diagramaId: '',
     diagramaSlug: '',
     rutasApi: {},
