@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 from django.db import transaction
-
-from diagramador.colaboracion import api as colaboracion_api
 from diagramador.diagramas import api as diagramas_api
 from diagramador.diagramas.domain.concurrencia import ids_elementos_modificados
 from diagramador.diagramas.domain.errores import (
@@ -22,6 +20,7 @@ from diagramador.diagramas.domain.modelo_uml import (
 )
 from diagramador.diagramas.domain.reglas import rechazar_relaciones_duplicadas_nuevas, validar_modelo_uml
 from diagramador.diagramas.infrastructure.models import Diagrama
+from diagramador.diagramas import contenedor
 
 
 def _verificar_revision(diagrama: Diagrama, revision_esperada: int | None) -> None:
@@ -37,7 +36,7 @@ def _verificar_revision(diagrama: Diagrama, revision_esperada: int | None) -> No
 def _verificar_bloqueos_servidor(diagrama_id, usuario_id, ids_elementos: set[str]) -> None:
     if not ids_elementos:
         return
-    bloqueos = colaboracion_api.listar_bloqueos_diagrama(diagrama_id)
+    bloqueos = contenedor.control_acceso().listar_bloqueos_diagrama(diagrama_id)
     for elem_id in ids_elementos:
         bloqueo = bloqueos.get(str(elem_id))
         if bloqueo and str(bloqueo.get("usuario_id")) != str(usuario_id):
@@ -58,12 +57,12 @@ class DisenarLienzoService:
         )
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        rol = colaboracion_api.rol_de(usuario.pk, diagrama.id)
+        rol = contenedor.control_acceso().rol_de(usuario.pk, diagrama.id)
         if rol is None:
             raise SinPermisoDiagrama("No tienes acceso a este diagrama.")
         modelo = normalizar_modelo_dict(diagrama.lienzo)
         validacion = validar_modelo_uml(modelo)
-        bloqueos = colaboracion_api.listar_bloqueos_diagrama(diagrama.id)
+        bloqueos = contenedor.control_acceso().listar_bloqueos_diagrama(diagrama.id)
         return {
             "diagrama": diagrama,
             "rol": rol,
@@ -77,7 +76,7 @@ class DisenarLienzoService:
         diagrama = Diagrama.objects.filter(pk=diagrama_id, eliminado=False).first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        rol = colaboracion_api.rol_de(usuario.pk, diagrama.id)
+        rol = contenedor.control_acceso().rol_de(usuario.pk, diagrama.id)
         if rol is None:
             raise SinPermisoDiagrama("No tienes acceso a este diagrama.")
         modelo = normalizar_modelo_dict(diagrama.lienzo)
@@ -90,7 +89,7 @@ class DisenarLienzoService:
             "revision": diagrama.revision,
             "modelo": modelo.a_dict(),
             "validacion": validar_modelo_uml(modelo).a_dict(),
-            "bloqueos": colaboracion_api.listar_bloqueos_diagrama(diagrama.id),
+            "bloqueos": contenedor.control_acceso().listar_bloqueos_diagrama(diagrama.id),
         }
 
     @transaction.atomic
@@ -107,7 +106,7 @@ class DisenarLienzoService:
         diagrama = Diagrama.objects.select_for_update().filter(pk=diagrama_id, eliminado=False).first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        if not colaboracion_api.puede_editar(usuario.pk, diagrama.id):
+        if not contenedor.control_acceso().puede_editar(usuario.pk, diagrama.id):
             raise SinPermisoDiagrama("Tu rol en este diagrama es de solo lectura.")
 
         _verificar_revision(diagrama, revision_esperada)
@@ -170,7 +169,7 @@ class DisenarLienzoService:
         diagrama = Diagrama.objects.select_for_update().filter(pk=diagrama_id, eliminado=False).first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        if not colaboracion_api.puede_editar(usuario.pk, diagrama.id):
+        if not contenedor.control_acceso().puede_editar(usuario.pk, diagrama.id):
             raise SinPermisoDiagrama("Tu rol en este diagrama es de solo lectura.")
 
         _verificar_revision(diagrama, revision_esperada)
@@ -308,7 +307,7 @@ class DisenarLienzoService:
         diagrama = Diagrama.objects.select_for_update().filter(pk=diagrama_id, eliminado=False).first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        if not colaboracion_api.puede_editar(usuario.pk, diagrama.id):
+        if not contenedor.control_acceso().puede_editar(usuario.pk, diagrama.id):
             raise SinPermisoDiagrama("Tu rol en este diagrama es de solo lectura.")
 
         _verificar_bloqueos_servidor(diagrama.id, usuario.pk, {clase_id})
@@ -351,7 +350,7 @@ class DisenarLienzoService:
         diagrama = Diagrama.objects.filter(pk=diagrama_id, eliminado=False).first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        if not colaboracion_api.puede_ver(usuario.pk, diagrama.id):
+        if not contenedor.control_acceso().puede_ver(usuario.pk, diagrama.id):
             raise SinPermisoDiagrama("No tienes acceso a este diagrama.")
         modelo = normalizar_modelo_dict(diagrama.lienzo)
         return validar_modelo_uml(modelo).a_dict()

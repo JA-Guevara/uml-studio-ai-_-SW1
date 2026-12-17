@@ -60,6 +60,21 @@ root_packages = ["diagramador"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
+name = "Capas entre apps · las dependencias van solo hacia abajo (sin ciclos)"
+type = "layers"
+layers = [
+    "diagramador.inicio",
+    "diagramador.asistente_ia | diagramador.intercambio_xmi | diagramador.generacion",
+    "diagramador.bitacora",
+    "diagramador.colaboracion",
+    "diagramador.diagramas",
+    "diagramador.autenticacion",
+]
+ignored_imports = [
+    "diagramador.*.tests.** -> diagramador.**",
+]
+
+[[tool.importlinter.contracts]]
 name = "Regla 5 · domain/ es Python puro: sin Django, Channels, config, features ni infrastructure"
 type = "forbidden"
 source_modules = ["diagramador.autenticacion.domain", "diagramador.diagramas.domain", "diagramador.colaboracion.domain", "diagramador.asistente_ia.domain", "diagramador.intercambio_xmi.domain", "diagramador.generacion.domain", "diagramador.bitacora.domain"]

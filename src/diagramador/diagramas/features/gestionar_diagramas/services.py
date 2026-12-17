@@ -6,8 +6,6 @@ from pathlib import Path
 from django.db import transaction
 from django.db.models import Q
 
-from diagramador.asistente_ia import api as asistente_ia_api
-from diagramador.colaboracion import api as colaboracion_api
 from diagramador.diagramas import api as diagramas_api
 from diagramador.diagramas.domain.contratos import DatosCrearDiagrama
 from diagramador.diagramas.domain.errores import (
@@ -28,7 +26,7 @@ from diagramador.diagramas.domain.reglas import (
     organizar_posiciones_modelo,
 )
 from diagramador.diagramas.infrastructure.models import Diagrama
-from diagramador.intercambio_xmi import api as intercambio_xmi_api
+from diagramador.diagramas import contenedor
 
 
 class GestionarDiagramasService:
@@ -41,7 +39,7 @@ class GestionarDiagramasService:
         busqueda: str = "",
         filtro: str = "todos",
     ) -> list[dict]:
-        ids_compartidos = colaboracion_api.listar_diagramas_compartidos(usuario.pk)
+        ids_compartidos = contenedor.control_acceso().listar_diagramas_compartidos(usuario.pk)
         if filtro == "mios":
             qs = Diagrama.objects.filter(propietario=usuario, eliminado=False)
         elif filtro == "compartidos":
@@ -68,7 +66,7 @@ class GestionarDiagramasService:
         resultado = []
         for d in qs:
             modelo = normalizar_modelo_dict(d.lienzo)
-            rol = colaboracion_api.rol_de(usuario.pk, d.id) or (
+            rol = contenedor.control_acceso().rol_de(usuario.pk, d.id) or (
                 "propietario" if d.propietario_id == usuario.pk else "lector"
             )
             resultado.append({
@@ -92,7 +90,7 @@ class GestionarDiagramasService:
         return [{"clave": k, **v} for k, v in PLANTILLAS_CATALOGO.items()]
 
     def matriz_permisos(self) -> list[dict]:
-        return colaboracion_api.obtener_matriz_permisos()
+        return contenedor.control_acceso().obtener_matriz_permisos()
 
     def configurar_acceso_inicial(
         self,
@@ -108,12 +106,12 @@ class GestionarDiagramasService:
         enviadas = 0
         avisos: list[str] = []
         if invitados:
-            enviadas, avisos = colaboracion_api.enviar_invitaciones_iniciales(
+            enviadas, avisos = contenedor.control_acceso().enviar_invitaciones_iniciales(
                 usuario, diagrama_id, invitados
             )
         qr_creado = False
         if crear_qr:
-            token = colaboracion_api.crear_enlace_inicial(
+            token = contenedor.control_acceso().crear_enlace_inicial(
                 usuario,
                 diagrama_id,
                 tipo=tipo_enlace,
@@ -169,7 +167,7 @@ class GestionarDiagramasService:
             base_titulo = "Diagrama desde foto"
         titulo_limpio = normalizar_titulo(base_titulo[:150])
 
-        extraido = asistente_ia_api.extraer_operaciones_desde_imagen(imagen_bytes, mime or "image/png")
+        extraido = contenedor.asistente_modelos().extraer_operaciones_desde_imagen(imagen_bytes, mime or "image/png")
         if extraido.get("error"):
             raise ModeloUMLInvalido(extraido["error"])
         modelo = self._aplicar_operaciones_iniciales(extraido.get("operaciones") or [])
@@ -185,7 +183,7 @@ class GestionarDiagramasService:
                 descripcion=(descripcion or "").strip() or f"Creado desde imagen ({extraido.get('motor', 'visión IA')})",
                 lienzo=modelo.a_dict(),
             )
-            asistente_ia_api.registrar_revision_desde_imagen(usuario, diagrama.id, extraido, len(modelo.clases), len(modelo.relaciones))
+            contenedor.asistente_modelos().registrar_revision_desde_imagen(usuario, diagrama.id, extraido, len(modelo.clases), len(modelo.relaciones))
         diagramas_api.diagrama_creado.send(
             sender=Diagrama,
             diagrama_id=str(diagrama.id),
@@ -225,7 +223,7 @@ class GestionarDiagramasService:
         if len(contenido_bytes) > 5 * 1024 * 1024:
             raise ModeloUMLInvalido("El archivo XMI supera el límite de 5 MB.")
         try:
-            res = intercambio_xmi_api.importar_modelo_xmi(contenido_bytes, nombre_archivo=nombre_archivo)
+            res = contenedor.importador_xmi().importar_modelo_xmi(contenido_bytes, nombre_archivo=nombre_archivo)
         except Exception as exc:
             raise ModeloUMLInvalido(str(exc)) from exc
 
@@ -262,7 +260,7 @@ class GestionarDiagramasService:
         if len(texto) < 4:
             raise ModeloUMLInvalido("Describe el dominio o las clases que deseas generar con IA.")
         titulo_final = normalizar_titulo((titulo or "").strip() or "Diagrama generado con IA")
-        extraido = asistente_ia_api.generar_operaciones_desde_texto(
+        extraido = contenedor.asistente_modelos().generar_operaciones_desde_texto(
             texto,
             titulo=titulo_final,
             usuario_nombre=getattr(usuario, "nombre", "") or usuario.correo,
@@ -292,7 +290,7 @@ class GestionarDiagramasService:
         diagrama = Diagrama.objects.filter(pk=diagrama_id, eliminado=False).first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        rol = colaboracion_api.rol_de(usuario.pk, diagrama.id)
+        rol = contenedor.control_acceso().rol_de(usuario.pk, diagrama.id)
         if requiere_propietario and diagrama.propietario_id != usuario.pk:
             raise SinPermisoDiagrama("Solo el propietario puede realizar esta acción.")
         if not requiere_propietario and rol not in {"propietario", "editor"}:
@@ -323,7 +321,7 @@ class GestionarDiagramasService:
         origen = Diagrama.objects.filter(pk=diagrama_id, eliminado=False).first()
         if not origen:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        if not colaboracion_api.puede_ver(usuario.pk, origen.id):
+        if not contenedor.control_acceso().puede_ver(usuario.pk, origen.id):
             raise SinPermisoDiagrama("No tienes acceso a este diagrama.")
         copia = Diagrama.objects.create(
             propietario=usuario,

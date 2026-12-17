@@ -20,6 +20,7 @@ from diagramador.diagramas.domain.reglas import (
     validar_modelo_uml,
 )
 from diagramador.diagramas.infrastructure.models import Diagrama
+from diagramador.diagramas import contenedor
 
 # Señales públicas escuchadas por colaboracion (WS / push) y bitacora (Redis Streams / SQL)
 diagrama_creado = Signal()
@@ -58,9 +59,8 @@ def _obtener_activo(diagrama_id, *, bloquear: bool = False) -> Diagrama:
 
 def verificar_bloqueos_mutacion(diagrama_id, usuario_id, anterior: dict, nuevo: dict) -> None:
     """Misma protección para ediciones web, IA, importación y restauración."""
-    from diagramador.colaboracion import api as colaboracion_api
 
-    bloqueos = colaboracion_api.listar_bloqueos_diagrama(diagrama_id)
+    bloqueos = contenedor.control_acceso().listar_bloqueos_diagrama(diagrama_id)
     for eid in ids_elementos_modificados(anterior, nuevo):
         bloqueo = bloqueos.get(eid)
         if bloqueo and str(bloqueo.get("usuario_id")) != str(usuario_id):
@@ -235,3 +235,20 @@ def obtener_svg_diagrama(diagrama_id) -> str:
     diagrama = _obtener_activo(diagrama_id)
     modelo = normalizar_modelo_dict(diagrama.lienzo)
     return renderizar_svg_uml(modelo, titulo=diagrama.titulo)
+
+
+# --- Registro de implementaciones de apps superiores (se llama en su AppConfig.ready) ---
+
+def registrar_control_acceso(implementacion) -> None:
+    """colaboracion entrega roles, permisos y bloqueos (puerto ControlAcceso)."""
+    contenedor.registrar_control_acceso(implementacion)
+
+
+def registrar_asistente_modelos(implementacion) -> None:
+    """asistente_ia entrega la creación de modelos desde foto o texto (puerto AsistenteModelos)."""
+    contenedor.registrar_asistente_modelos(implementacion)
+
+
+def registrar_importador_xmi(implementacion) -> None:
+    """intercambio_xmi entrega la lectura de archivos XMI (puerto ImportadorXMI)."""
+    contenedor.registrar_importador_xmi(implementacion)

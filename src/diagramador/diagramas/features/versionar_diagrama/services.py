@@ -6,8 +6,6 @@ import json
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-
-from diagramador.colaboracion import api as colaboracion_api
 from diagramador.diagramas import api as diagramas_api
 from diagramador.diagramas.domain.errores import (
     DiagramaNoEncontrado,
@@ -18,6 +16,7 @@ from diagramador.diagramas.domain.errores import (
 from diagramador.diagramas.domain.modelo_uml import normalizar_modelo_dict
 from diagramador.diagramas.domain.reglas import comparar_modelos
 from diagramador.diagramas.infrastructure.models import Diagrama, VersionDiagrama
+from diagramador.diagramas import contenedor
 
 
 def _construir_instantanea(diagrama: Diagrama) -> tuple[dict, str]:
@@ -41,7 +40,7 @@ class VersionarDiagramaService:
         diagrama = consulta.first()
         if not diagrama:
             raise DiagramaNoEncontrado("El diagrama no existe.")
-        rol = colaboracion_api.rol_de(usuario.pk, diagrama.id)
+        rol = contenedor.control_acceso().rol_de(usuario.pk, diagrama.id)
         if rol is None:
             raise SinPermisoDiagrama("No tienes acceso a este diagrama.")
         if exige_edicion and rol not in {"propietario", "editor"}:
