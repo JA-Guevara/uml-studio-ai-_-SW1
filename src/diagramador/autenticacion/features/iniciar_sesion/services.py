@@ -7,7 +7,7 @@ from diagramador.autenticacion.domain.errores import (
     AccesoBloqueado,
     CredencialesInvalidas,
 )
-from diagramador.autenticacion.domain.reglas_acceso import MINUTOS_BLOQUEO
+from diagramador.autenticacion.domain.reglas import MINUTOS_BLOQUEO
 from diagramador.autenticacion.infrastructure.intentos_acceso import RegistroIntentos
 
 

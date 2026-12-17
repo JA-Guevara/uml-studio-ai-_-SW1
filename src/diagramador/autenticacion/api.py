@@ -8,7 +8,7 @@ from collections.abc import Iterable
 
 from django.contrib.auth import get_user_model
 
-from diagramador.autenticacion.domain.reglas_registro import normalizar_correo
+from diagramador.autenticacion.domain.reglas import normalizar_correo
 
 
 def obtener_usuario(usuario_id):

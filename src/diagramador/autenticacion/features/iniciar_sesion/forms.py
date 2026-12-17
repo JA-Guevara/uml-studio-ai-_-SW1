@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from django import forms
 
-from diagramador.autenticacion.domain.reglas_registro import normalizar_correo
+from diagramador.autenticacion.domain.reglas import normalizar_correo
 
 
 class LoginForm(forms.Form):

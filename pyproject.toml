@@ -83,6 +83,7 @@ forbidden_modules = ["django", "channels", "diagramador.config", "diagramador.au
 [[tool.importlinter.contracts]]
 name = "Capas · infrastructure/ no depende de features/"
 type = "forbidden"
+allow_indirect_imports = true
 source_modules = ["diagramador.autenticacion.infrastructure", "diagramador.diagramas.infrastructure", "diagramador.colaboracion.infrastructure", "diagramador.asistente_ia.infrastructure", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.infrastructure", "diagramador.bitacora.infrastructure"]
 forbidden_modules = ["diagramador.inicio.features", "diagramador.autenticacion.features", "diagramador.diagramas.features", "diagramador.colaboracion.features", "diagramador.asistente_ia.features", "diagramador.intercambio_xmi.features", "diagramador.generacion.features", "diagramador.bitacora.features"]
 

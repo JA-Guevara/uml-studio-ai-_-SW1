@@ -1,21 +1,12 @@
 """Servicios de la página de inicio, dashboard activo y Ficha de Entrega con QR."""
 from __future__ import annotations
 
-import io
-
-import segno
 from django.conf import settings
 
 from diagramador.asistente_ia import api as ia_api
 from diagramador.colaboracion import api as colaboracion_api
+from diagramador.config.utils.qr import generar_qr_svg
 from diagramador.diagramas import api as diagramas_api
-
-
-def _qr_svg(texto: str, escala: int = 4) -> str:
-    qr = segno.make(texto or "http://127.0.0.1:8000/", error="m")
-    buf = io.BytesIO()
-    qr.save(buf, kind="svg", scale=escala, xmldecl=False, svgclass="qr-svg", dark="#0F172A", light="#FFFFFF")
-    return buf.getvalue().decode("utf-8")
 
 
 def obtener_resumen_espacio_trabajo(usuario) -> dict:
@@ -45,28 +36,28 @@ def obtener_ficha_entrega_qr(base_url: str, usuario=None) -> dict:
             "titulo": "Demo en vivo del Diagramador UML 2.5",
             "descripcion": "Acceso directo a la aplicación web colaborativa, lienzo UML 2.5 e IA.",
             "url": demo_url,
-            "qr_svg": _qr_svg(demo_url, escala=4),
+            "qr_svg": generar_qr_svg(demo_url, escala=4),
             "configurado": True,
         },
         {
             "titulo": "Repositorio de código fuente",
             "descripcion": "Monolito modular Django 6 + pruebas + contratos import-linter + scripts IA local.",
             "url": repo_url,
-            "qr_svg": _qr_svg(repo_url, escala=4),
+            "qr_svg": generar_qr_svg(repo_url, escala=4),
             "configurado": bool(getattr(settings, "PROYECTO_REPOSITORIO_URL", "")),
         },
         {
             "titulo": "Documentación técnica (UP · UML 2.5 · QA · IEEE)",
             "descripcion": "Especificación, arquitectura, ADRs, modelos de datos y evidencias de QA.",
             "url": docs_url,
-            "qr_svg": _qr_svg(docs_url, escala=4),
+            "qr_svg": generar_qr_svg(docs_url, escala=4),
             "configurado": bool(getattr(settings, "PROYECTO_DOCUMENTACION_URL", "")),
         },
         {
             "titulo": "App móvil Flutter (APK / Generador)",
             "descripcion": "App móvil coordinada con ThemeV2, almacenamiento offline y comandos por voz.",
             "url": apk_url,
-            "qr_svg": _qr_svg(apk_url, escala=4),
+            "qr_svg": generar_qr_svg(apk_url, escala=4),
             "configurado": bool(getattr(settings, "PROYECTO_APK_URL", "")),
         },
     ]

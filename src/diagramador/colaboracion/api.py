@@ -5,34 +5,26 @@ consulta de bloqueos activos y señal pública `evento_colaboracion` para bitaco
 """
 from __future__ import annotations
 
-from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
 from django.dispatch import Signal
 from django.utils import timezone
 
-from diagramador.autenticacion import api as auth_api
 from diagramador.colaboracion.domain.errores import (
     ColaboradorInvalido,
     EnlaceCompartidoInvalido,
     PermisoColaboracionDenegado,
 )
 from diagramador.colaboracion.domain.reglas import (
-    DIAS_EXPIRACION_INVITACION_DEFECTO,
     MATRIZ_PERMISOS_ROLES,
-    normalizar_correo,
     puede_editar_con_rol,
     puede_gestionar_equipo,
     puede_ver_con_rol,
-    validar_dias_expiracion,
-    validar_rol_colaborador,
-    validar_tipo_enlace,
 )
 from diagramador.colaboracion.infrastructure import bloqueos as gestor_bloqueos
 from diagramador.colaboracion.infrastructure.models import (
     ColaboradorDiagrama,
-    EnlaceCompartido,
     InvitacionColaboracion,
     Notificacion,
 )
@@ -125,7 +117,9 @@ def enviar_invitaciones_iniciales(
     diagrama_id,
     invitados: list[dict],
 ) -> tuple[int, list[str]]:
-    """Envía invitaciones iniciales al crear un proyecto sin acoplar api -> features."""
+    """Invita a los integrantes al crear un proyecto. Delega en el caso de uso invitar_por_correo."""
+    from diagramador.colaboracion.features.gestionar_colaboradores.services import invitar_por_correo
+
     resumen = diagramas_api.obtener_diagrama_resumen(diagrama_id)
     if not resumen or not puede_gestionar_equipo(rol_de(usuario.id, diagrama_id)):
         return 0, ["Solo el propietario puede invitar integrantes."]
@@ -133,65 +127,25 @@ def enviar_invitaciones_iniciales(
     enviadas = 0
     avisos: list[str] = []
     vistos: set[str] = set()
-    ahora = timezone.now()
-    nombre_remitente = getattr(usuario, "nombre", "") or usuario.correo
-
     for item in invitados or []:
-        correo_raw = str(item.get("correo") or "").strip().lower()
-        rol_raw = str(item.get("rol") or "editor").strip().lower()
-        if not correo_raw or correo_raw in vistos:
+        correo = str(item.get("correo") or "").strip().lower()
+        if not correo or correo in vistos:
             continue
-        vistos.add(correo_raw)
+        vistos.add(correo)
         try:
-            correo_limpio = normalizar_correo(correo_raw)
-            rol_valido = validar_rol_colaborador(rol_raw)
-            if correo_limpio == usuario.correo.lower():
-                raise ColaboradorInvalido("Ya eres el propietario de este proyecto.")
-            destino = auth_api.buscar_por_correo(correo_limpio)
-            if destino and ColaboradorDiagrama.objects.filter(
-                diagrama_id=diagrama_id, usuario_id=destino.id
-            ).exists():
-                raise ColaboradorInvalido("Este usuario ya es colaborador del proyecto.")
-
-            InvitacionColaboracion.objects.filter(
-                diagrama_id=diagrama_id,
-                correo_destino__iexact=correo_limpio,
-                estado=InvitacionColaboracion.ESTADO_PENDIENTE,
-            ).update(estado=InvitacionColaboracion.ESTADO_REVOCADA)
-
-            inv = InvitacionColaboracion.objects.create(
-                diagrama_id=diagrama_id,
-                invitado_por_id=usuario.id,
-                usuario_invitado_id=destino.id if destino else None,
-                correo_destino=correo_limpio,
-                rol=rol_valido,
+            invitar_por_correo(
+                usuario,
+                diagrama_id,
+                correo=correo,
+                rol=str(item.get("rol") or "editor").strip().lower(),
                 mensaje=str(item.get("mensaje") or "Invitación inicial al crear el proyecto.")[:280],
-                expira_en=ahora + timedelta(days=DIAS_EXPIRACION_INVITACION_DEFECTO),
-            )
-            if destino:
-                Notificacion.objects.create(
-                    usuario_id=destino.id,
-                    diagrama_id=diagrama_id,
-                    tipo=Notificacion.TIPO_INVITACION,
-                    titulo=f"{nombre_remitente} te invitó a «{resumen['titulo']}»",
-                    cuerpo=f"Rol propuesto: {rol_valido.title()}.",
-                    enlace="/colaboracion/invitaciones/",
-                )
-            evento_colaboracion.send(
-                sender=InvitacionColaboracion,
-                diagrama_id=str(diagrama_id),
-                usuario_id=str(usuario.id),
-                accion="INVITAR_COLABORADOR",
-                resumen=f"Invitó a {correo_limpio} como {rol_valido}",
-                metadatos={"correo": correo_limpio, "rol": rol_valido, "invitacion_id": str(inv.id)},
             )
             enviadas += 1
         except (ColaboradorInvalido, PermisoColaboracionDenegado) as exc:
-            avisos.append(f"{correo_raw}: {exc}")
+            avisos.append(f"{correo}: {exc}")
     return enviadas, avisos
 
 
-@transaction.atomic
 def crear_enlace_inicial(
     usuario,
     diagrama_id,
@@ -201,31 +155,18 @@ def crear_enlace_inicial(
     dias_vigencia: int = 14,
     etiqueta: str = "Enlace inicial del proyecto",
 ) -> str | None:
-    """Genera un enlace compartido + QR al crear un proyecto sin acoplar api -> features."""
-    resumen = diagramas_api.obtener_diagrama_resumen(diagrama_id)
-    if not resumen or not puede_gestionar_equipo(rol_de(usuario.id, diagrama_id)):
-        return None
-    try:
-        tipo_val = validar_tipo_enlace(tipo)
-        rol_val = validar_rol_colaborador(rol_otorgado) if tipo_val == EnlaceCompartido.TIPO_UNIRSE else "lector"
-        dias = validar_dias_expiracion(dias_vigencia)
-    except (ColaboradorInvalido, EnlaceCompartidoInvalido):
-        return None
+    """Crea el enlace compartido inicial de un proyecto. Delega en el caso de uso crear_enlace."""
+    from diagramador.colaboracion.features.compartir_enlace.services import crear_enlace
 
-    enlace = EnlaceCompartido.objects.create(
-        diagrama_id=diagrama_id,
-        creado_por_id=usuario.id,
-        etiqueta=(etiqueta or "").strip(),
-        tipo=tipo_val,
-        rol_otorgado=rol_val,
-        expira_en=timezone.now() + timedelta(days=dias),
-    )
-    evento_colaboracion.send(
-        sender=EnlaceCompartido,
-        diagrama_id=str(diagrama_id),
-        usuario_id=str(usuario.id),
-        accion="CREAR_ENLACE_COMPARTIDO",
-        resumen=f"Creó enlace compartido ({tipo_val}) vigente por {dias} días",
-        metadatos={"tipo": tipo_val, "rol": rol_val, "dias": dias},
-    )
+    try:
+        enlace = crear_enlace(
+            usuario,
+            diagrama_id,
+            etiqueta=etiqueta,
+            tipo=tipo,
+            rol_otorgado=rol_otorgado,
+            dias_vigencia=dias_vigencia,
+        )
+    except (ColaboradorInvalido, EnlaceCompartidoInvalido, PermisoColaboracionDenegado):
+        return None
     return enlace.token

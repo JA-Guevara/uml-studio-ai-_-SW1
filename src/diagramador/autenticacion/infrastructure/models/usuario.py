@@ -7,7 +7,7 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.utils import timezone
 
-from diagramador.autenticacion.domain.reglas_registro import (
+from diagramador.autenticacion.domain.reglas import (
     normalizar_correo,
     normalizar_nombre,
 )

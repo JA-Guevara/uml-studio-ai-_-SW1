@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from django.contrib.auth.base_user import BaseUserManager
 
-from diagramador.autenticacion.domain.reglas_registro import (
+from diagramador.autenticacion.domain.reglas import (
     normalizar_correo,
     normalizar_nombre,
 )

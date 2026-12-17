@@ -6,11 +6,11 @@ import hashlib
 from django.core.cache import cache
 from django.core.cache.backends.base import BaseCache
 
-from diagramador.autenticacion.domain.reglas_acceso import (
+from diagramador.autenticacion.domain.reglas import (
     MINUTOS_BLOQUEO,
     debe_bloquearse,
 )
-from diagramador.autenticacion.domain.reglas_registro import normalizar_correo
+from diagramador.autenticacion.domain.reglas import normalizar_correo
 
 
 class RegistroIntentos:

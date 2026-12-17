@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth.password_validation import validate_password
 
 from diagramador.autenticacion.domain.errores import DatosRegistroInvalidos
-from diagramador.autenticacion.domain.reglas_registro import (
+from diagramador.autenticacion.domain.reglas import (
     normalizar_correo,
     validar_confirmacion,
     validar_nombre,

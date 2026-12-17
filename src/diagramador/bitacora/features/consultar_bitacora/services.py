@@ -1,7 +1,7 @@
 """Servicio de consulta filtrable de la bitácora de un diagrama."""
 from __future__ import annotations
 
-from diagramador.bitacora import api as bitacora_api
+from diagramador.bitacora.infrastructure import consultas
 from diagramador.colaboracion import api as colaboracion_api
 from diagramador.diagramas import api as diagramas_api
 
@@ -23,7 +23,7 @@ def consultar_bitacora_diagrama(
     if not colaboracion_api.puede_ver(usuario.id, diagrama_id):
         raise PermisoBitacoraDenegado("No tienes acceso a la bitácora de este diagrama.")
 
-    datos = bitacora_api.actividad_reciente_diagrama(diagrama_id, limite=120)
+    datos = consultas.actividad_reciente_diagrama(diagrama_id, limite=120)
     eventos = datos["eventos"]
     if filtro_origen:
         eventos = [e for e in eventos if e.get("origen") == filtro_origen]
@@ -52,7 +52,7 @@ def consultar_bitacora_sistema(
     if filtro_diagrama and filtro_diagrama not in mapa_diagramas and not usuario.is_superuser:
         filtro_diagrama = ""
 
-    datos = bitacora_api.actividad_global_diagramas(
+    datos = consultas.actividad_global_diagramas(
         mapa_diagramas,
         incluir_todos=bool(getattr(usuario, "is_superuser", False)),
         filtro_diagrama=filtro_diagrama,

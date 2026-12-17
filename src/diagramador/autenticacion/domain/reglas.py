@@ -1,8 +1,9 @@
-"""Reglas propias del registro, independientes de Django."""
+"""Reglas del negocio de autenticacion: registro y acceso. Python puro: sin Django."""
 from __future__ import annotations
 
 from .errores import DatosRegistroInvalidos
 
+# --- Registro (CU01) ---
 LONGITUD_MIN_NOMBRE = 2
 LONGITUD_MAX_NOMBRE = 120
 LONGITUD_MAX_CORREO = 254
@@ -38,3 +39,13 @@ def validar_confirmacion(password: str, confirmacion: str) -> None:
     """Compara contraseña y confirmación; lanza si no coinciden."""
     if password != confirmacion:
         raise DatosRegistroInvalidos("confirmacion", "Las contraseñas no coinciden.")
+
+
+# --- Acceso y bloqueo temporal (CU02) ---
+MAX_INTENTOS_FALLIDOS = 5
+MINUTOS_BLOQUEO = 15
+
+
+def debe_bloquearse(intentos_fallidos: int) -> bool:
+    """Decide el bloqueo sin saber dónde se cuentan los intentos."""
+    return intentos_fallidos >= MAX_INTENTOS_FALLIDOS

@@ -23,7 +23,7 @@ from diagramador.colaboracion.infrastructure.models import (
     ColaboradorDiagrama,
     EnlaceCompartido,
 )
-from diagramador.colaboracion.infrastructure.qr import generar_qr_svg
+from diagramador.config.utils.qr import generar_qr_svg
 from diagramador.diagramas import api as diagramas_api
 
 

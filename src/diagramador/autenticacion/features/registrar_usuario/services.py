@@ -1,22 +1,14 @@
 """Caso de uso registrar usuario («control» RegistroCtr)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 
+from diagramador.autenticacion.domain.contratos import DatosRegistro
 from diagramador.autenticacion.domain.errores import CorreoYaRegistrado
-from diagramador.autenticacion.domain.reglas_registro import validar_nombre
+from diagramador.autenticacion.domain.reglas import validar_nombre
 
-
-@dataclass(frozen=True)
-class DatosRegistro:
-    """Datos de entrada del caso de uso; la contraseña no aparece en repr ni logs."""
-
-    nombre: str
-    correo: str
-    password: str = field(repr=False)
+__all__ = ["DatosRegistro", "RegistrarUsuarioService"]
 
 
 class RegistrarUsuarioService:

@@ -2,8 +2,8 @@
 import pytest
 
 from diagramador.autenticacion.domain.errores import DatosRegistroInvalidos
-from diagramador.autenticacion.domain.reglas_acceso import debe_bloquearse
-from diagramador.autenticacion.domain.reglas_registro import (
+from diagramador.autenticacion.domain.reglas import debe_bloquearse
+from diagramador.autenticacion.domain.reglas import (
     normalizar_correo,
     normalizar_nombre,
     validar_confirmacion,
