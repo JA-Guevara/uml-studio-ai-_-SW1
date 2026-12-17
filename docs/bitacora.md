@@ -25,4 +25,13 @@ El historial de la migración (16 y 17 de diciembre) está en `_archivo/2026-12-
 - **Documentación:**
   - `docs/01`–`09`, `docs/AGENTS.md` y la bitácora anterior pasan a `_archivo/2026-12-migracion/`.
   - Nuevo documento único: `DOCUMENTACION.md`.
-- **Verificación:** ver «Calidad y verificación» en `DOCUMENTACION.md`.
+- **Verificación** (Python 3.12, Django 6.1.4):
+  - `check`, `makemigrations --check`, `ruff` y `lint-imports` (13/13) en verde.
+  - `pytest`: 149 aprobadas.
+  - Node: 38/38.
+  - Backend generado: compila con Maven y pasa CRUD y `/api/sync`.
+  - Recorrido funcional: 68/68.
+  - Navegador real: el lienzo y el asistente funcionan sin errores de JavaScript.
+- **Siguiente paso:**
+  - Subir el repositorio a GitHub privado.
+  - Pruebas reales: Flutter en un celular, proveedores de IA y Enterprise Architect.

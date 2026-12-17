@@ -740,7 +740,38 @@ O todo junto: `.\deploy\verificar_entrega.ps1`. Opciones:
 - `-Flutter` y `-APK`: generan, analizan y compilan la app.
 
 ### 12.2 Resultado de la revisión del 17-12-2026
-{{VERIFICACION}}
+Entorno: Python 3.12.16 y Django 6.1.4 (como el `venv` de Windows), JDK 17 y Maven 3.9.9.
+
+| Comprobación | Resultado |
+|---|---|
+| `manage.py check` | ✅ Sin problemas |
+| `check --deploy` con `settings.prod` | ✅ Carga. Solo dos avisos opcionales de HSTS (subdominios y preload) |
+| `makemigrations --check` | ✅ Sin cambios pendientes |
+| `ruff check .` | ✅ Limpio |
+| `lint-imports` | ✅ 13 de 13 contratos (incluido el de capas entre apps) |
+| `pytest` | ✅ 149 aprobadas, 5 omitidas (integraciones optativas y conexiones a la VM) |
+| Pruebas Node del editor | ✅ 38 de 38 |
+| Backend generado (Maven) | ✅ Compila, arranca y pasa CRUD y `/api/sync` (`RUN_GENERATED_INTEGRATION=1`) |
+| Recorrido funcional de punta a punta | ✅ 68 de 68 comprobaciones |
+| Navegador real (Chromium) | ✅ El lienzo carga con sus clases; el editor y el panel del asistente funcionan; el chat responde con una propuesta; sin errores de JavaScript |
+
+**Recorrido funcional:** cuatro usuarios (propietario, editor, lector y externo) y RF01–RF39. Cubre:
+- Los puertos registrados.
+- Registro, inicio y cierre de sesión.
+- Crear un diagrama con invitados y enlace QR.
+- Invitaciones, permisos 403/404, revisión 400/409 y bloqueo por WebSocket 423.
+- Versiones, SVG y XMI de ida y vuelta, con XXE rechazado.
+- Crear desde texto y desde foto.
+- Propuesta y confirmación de la IA, y «¿qué hizo cada uno?».
+- Bitácora, panel, preflight y los tres ZIP.
+- Cambio de rol, retiro y eliminación.
+
+**No verificado en esta revisión** (requiere servicios o dispositivos reales):
+- App Flutter compilada en un celular.
+- Gemini, Ollama, Whisper y visión reales.
+- Enterprise Architect.
+- Dos usuarios en navegadores distintos.
+- pgvector en la VM.
 
 ### 12.3 Pruebas opcionales
 | Variable | Qué activa |
