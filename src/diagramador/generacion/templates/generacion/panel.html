@@ -1,0 +1,434 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Estudio de Generación · {{ diagrama.titulo }}{% endblock %}
+
+{% block app_contenido %}
+<div class="cabecera-pagina">
+  <div>
+    <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:4px;">
+      <a href="{% url 'diagramas:lienzo' slug=diagrama.slug %}">← Volver al lienzo de {{ diagrama.titulo }}</a>
+    </p>
+    <h1>Estudio de Generación Full-Stack</h1>
+    <p class="cabecera-pagina__subtitulo">
+      Personaliza los estilos Flutter (ThemeV2), previsualiza el móvil y el código antes de descargar Spring Boot 3 + Flutter coordinados.
+    </p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <span class="pildora pildora--info">Plan #{{ plan.canonical_hash }}</span>
+    <span class="pildora {% if plan.wcag.aprobado_wcag_aa %}pildora--exito{% else %}pildora--aviso{% endif %}">
+      WCAG AA: {% if plan.wcag.aprobado_wcag_aa %}Aprobado{% else %}Revisar contraste{% endif %}
+    </span>
+  </div>
+</div>
+
+<div x-data="estudioGeneracion()" x-init="iniciar()"
+     data-url-guardar-tema="{% url 'generacion:guardar_tema_flutter' diagrama_id=diagrama.id %}"
+     data-puede-editar="{% if puede_editar %}1{% else %}0{% endif %}">
+
+  <script type="application/json" id="datos-archivos-gen">{{ archivos_json|safe }}</script>
+  <script type="application/json" id="datos-tema-gen">{{ tema_json|safe }}</script>
+  <script type="application/json" id="datos-presets-gen">{{ presets_json|safe }}</script>
+  <script type="application/json" id="datos-manifiesto-gen">{{ manifiesto_json|safe }}</script>
+
+  <!-- Pestañas principales -->
+  <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;border-bottom:1px solid var(--color-borde);padding-bottom:12px;">
+    <button type="button" class="boton" :class="tab === 'tema' ? '' : 'boton--secundario'" @click="tab = 'tema'">
+      1. Editor visual Flutter (ThemeV2) y Vista previa móvil
+    </button>
+    <button type="button" class="boton" :class="tab === 'codigo' ? '' : 'boton--secundario'" @click="tab = 'codigo'">
+      2. Preflight y Explorador de código ({{ archivos|length }} archivos)
+    </button>
+    <button type="button" class="boton" :class="tab === 'descargas' ? '' : 'boton--secundario'" @click="tab = 'descargas'">
+      3. Descargar artefactos ZIP
+    </button>
+  </div>
+
+  <!-- Diagnósticos preflight -->
+  {% if plan.diagnosticos %}
+  <div style="display:grid;gap:8px;margin-bottom:16px;">
+    {% for d in plan.diagnosticos %}
+    <div class="alerta {% if d.severidad == 'error' %}alerta--error{% elif d.severidad == 'advertencia' %}alerta--aviso{% else %}alerta--info{% endif %}" style="font-size:0.86rem;">
+      <strong>[{{ d.codigo }}]</strong> {{ d.mensaje }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- TAB 1: EDITOR VISUAL FLUTTER + SIMULADOR MÓVIL VIVO -->
+  <section x-show="tab === 'tema'" class="rejilla-2" style="align-items:start;">
+    <div class="tarjeta-app">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="font-size:1.05rem;">Personalización visual (ThemeV2)</h2>
+        <button type="button" class="boton boton--xs" x-show="puedeEditar" @click="guardarTema()" :disabled="guardandoTema">
+          <span x-text="guardandoTema ? 'Guardando…' : 'Guardar estilos'"></span>
+        </button>
+      </div>
+
+      <!-- Presets -->
+      <div class="campo-grupo">
+        <label>Presets preconfigurados</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <template x-for="(p, clave) in presets" :key="clave">
+            <button type="button" class="boton boton--xs"
+                    :class="tema.preset === clave ? '' : 'boton--secundario'"
+                    @click="aplicarPreset(clave)"
+                    x-text="p.nombre"></button>
+          </template>
+        </div>
+      </div>
+
+      <div class="rejilla-2">
+        <div class="campo-grupo">
+          <label>Nombre de la app móvil</label>
+          <input type="text" x-model="tema.nombre_app">
+        </div>
+        <div class="campo-grupo">
+          <label>URL del backend Spring Boot</label>
+          <input type="text" x-model="tema.url_api_base">
+        </div>
+      </div>
+
+      <div class="alerta alerta--info" x-show="!puedeEditar" x-cloak style="margin-bottom:12px;font-size:0.84rem;">
+        Modo <strong>Lector</strong>: puedes previsualizar estilos y descargar los ZIP, pero solo Editores y Propietario pueden guardar cambios de tema.
+      </div>
+
+      <div class="rejilla-2">
+        <div class="campo-grupo">
+          <label>Color primario <span class="contador-chars" x-text="tema.colores.primario"></span></label>
+          <input type="color" x-model="tema.colores.primario" :disabled="!puedeEditar" style="height:40px;padding:2px;width:100%;">
+        </div>
+        <div class="campo-grupo">
+          <label>Color secundario <span class="contador-chars" x-text="tema.colores.secundario"></span></label>
+          <input type="color" x-model="tema.colores.secundario" :disabled="!puedeEditar" style="height:40px;padding:2px;width:100%;">
+        </div>
+        <div class="campo-grupo">
+          <label>Fondo de pantalla <span class="contador-chars" x-text="tema.colores.fondo"></span></label>
+          <input type="color" x-model="tema.colores.fondo" :disabled="!puedeEditar" style="height:40px;padding:2px;width:100%;">
+        </div>
+        <div class="campo-grupo">
+          <label>Superficie (tarjetas) <span class="contador-chars" x-text="tema.colores.superficie"></span></label>
+          <input type="color" x-model="tema.colores.superficie" :disabled="!puedeEditar" style="height:40px;padding:2px;width:100%;">
+        </div>
+        <div class="campo-grupo">
+          <label>Texto principal <span class="contador-chars" x-text="tema.colores.texto"></span></label>
+          <input type="color" x-model="tema.colores.texto" :disabled="!puedeEditar" style="height:40px;padding:2px;width:100%;">
+        </div>
+        <div class="campo-grupo">
+          <label>Navegación</label>
+          <select x-model="tema.navegacion" :disabled="!puedeEditar">
+            <option value="bottom_bar">Barra inferior (Material 3)</option>
+            <option value="drawer">Menú lateral (Drawer)</option>
+            <option value="rail">Riel lateral (Tablet)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rejilla-2">
+        <div class="campo-grupo">
+          <label>Radio tarjetas (<span x-text="tema.radio_tarjetas"></span>px)</label>
+          <input type="range" min="0" max="24" x-model.number="tema.radio_tarjetas">
+        </div>
+        <div class="campo-grupo">
+          <label>Radio botones (<span x-text="tema.radio_botones"></span>px)</label>
+          <input type="range" min="0" max="24" x-model.number="tema.radio_botones">
+        </div>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;cursor:pointer;">
+        <input type="checkbox" x-model="tema.modo_oscuro">
+        Activar brillo oscuro (Brightness.dark)
+      </label>
+
+      <div class="alerta" :class="wcag.aprobado_wcag_aa ? 'alerta--exito' : 'alerta--aviso'" style="margin-top:14px;font-size:0.84rem;">
+        <strong>Auditoría WCAG 2.1:</strong>
+        Contraste texto/superficie <span x-text="wcag.ratio_texto_superficie + ':1'"></span> ·
+        texto/fondo <span x-text="wcag.ratio_texto_fondo + ':1'"></span>.
+        <template x-for="(adv, i) in wcag.advertencias" :key="i">
+          <div x-text="'• ' + adv"></div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Vista previa interactiva del teléfono Flutter -->
+    <div class="tarjeta-app" style="display:flex;flex-direction:column;align-items:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:12px;">
+        <h2 style="font-size:1.05rem;">Vista previa móvil interactiva</h2>
+        <span class="pildora pildora--primario">En vivo antes de exportar</span>
+      </div>
+
+      <div style="width:320px;border:10px solid #040706;border-radius:34px;overflow:hidden;box-shadow:var(--sombra-2);"
+           :style="{ background: tema.colores.fondo, color: tema.colores.texto }">
+        <!-- AppBar -->
+        <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;"
+             :style="{ background: tema.colores.primario, color: wcag.texto_sobre_primario || '#ffffff' }">
+          <strong style="font-size:0.95rem;" x-text="tema.nombre_app"></strong>
+          <span style="font-size:0.75rem;opacity:0.9;">⟳ Sync ON</span>
+        </div>
+
+        <!-- Banner Offline + Voz -->
+        <div style="padding:10px 12px;">
+          <div style="padding:8px 10px;font-size:0.76rem;margin-bottom:10px;border:1px solid rgba(128,128,128,0.2);"
+               :style="{ background: tema.colores.superficie, borderRadius: tema.radio_botones + 'px' }">
+            🎤 «Crear <span x-text="entidadActiva()?.nombre?.toLowerCase() || 'registro'"></span> por voz offline…»
+          </div>
+
+          <!-- Tarjetas simuladas de la entidad -->
+          <div style="display:grid;gap:8px;min-height:240px;">
+            <template x-if="entidadActiva()">
+              <div>
+                <div style="padding:12px;margin-bottom:8px;box-shadow:0 1px 4px rgba(0,0,0,0.08);"
+                     :style="{ background: tema.colores.superficie, borderRadius: tema.radio_tarjetas + 'px' }">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <strong style="font-size:0.88rem;" x-text="entidadActiva().nombre + ' #1'"></strong>
+                    <span style="font-size:0.7rem;padding:2px 7px;border-radius:99px;"
+                          :style="{ background: tema.colores.exito, color: '#fff' }">Sincronizado</span>
+                  </div>
+                  <template x-for="(c, idx) in (entidadActiva().campos || []).slice(0, 3)" :key="idx">
+                    <div style="font-size:0.78rem;opacity:0.82;" x-text="c.nombre + ': ' + c.ejemplo"></div>
+                  </template>
+                  <template x-if="entidadActiva().acciones_negocio && entidadActiva().acciones_negocio.length > 0">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                      <template x-for="(ac, k) in entidadActiva().acciones_negocio" :key="k">
+                        <span style="font-size:0.72rem;padding:4px 8px;font-weight:600;"
+                              :style="{ background: tema.colores.secundario, color: '#fff', borderRadius: tema.radio_botones + 'px' }"
+                              x-text="'⚡ ' + ac.nombre"></span>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+
+                <button type="button" style="width:100%;padding:9px;border:none;font-weight:700;font-size:0.82rem;cursor:pointer;"
+                        :style="{ background: tema.colores.primario, color: wcag.texto_sobre_primario || '#ffffff', borderRadius: tema.radio_botones + 'px' }"
+                        x-text="'+ Nuevo ' + entidadActiva().nombre"></button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Bottom NavigationBar -->
+        <div style="display:flex;border-top:1px solid rgba(128,128,128,0.2);"
+             :style="{ background: tema.colores.superficie }">
+          <template x-for="(ent, idx) in (manifiesto.entidades || []).slice(0, 4)" :key="ent.nombre">
+            <button type="button" @click="entidadPreviewIdx = idx"
+                    style="flex:1;padding:10px 4px;border:none;background:transparent;font-size:0.72rem;cursor:pointer;font-weight:600;"
+                    :style="{ color: entidadPreviewIdx === idx ? tema.colores.primario : tema.colores.texto_secundario }"
+                    x-text="ent.nombre.slice(0, 10)"></button>
+          </template>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: EXPLORADOR DE CÓDIGO EN VIVO -->
+  <section x-show="tab === 'codigo'" x-cloak class="tarjeta-app">
+    <div style="display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start;">
+      <div style="border-right:1px solid var(--color-borde);padding-right:12px;max-height:580px;overflow-y:auto;">
+        <div style="display:flex;gap:4px;margin-bottom:10px;">
+          <button type="button" class="boton boton--xs" :class="filtroCat === 'todos' ? '' : 'boton--secundario'" @click="filtroCat = 'todos'">Todos</button>
+          <button type="button" class="boton boton--xs" :class="filtroCat === 'backend' ? '' : 'boton--secundario'" @click="filtroCat = 'backend'">Spring Boot</button>
+          <button type="button" class="boton boton--xs" :class="filtroCat === 'movil' ? '' : 'boton--secundario'" @click="filtroCat = 'movil'">Flutter</button>
+        </div>
+        <div style="display:grid;gap:4px;">
+          <template x-for="arch in archivosFiltrados()" :key="arch.ruta">
+            <button type="button"
+                    @click="archivoActivo = arch"
+                    style="text-align:left;padding:7px 9px;border-radius:8px;border:1px solid transparent;cursor:pointer;font-family:var(--fuente-mono);font-size:0.76rem;word-break:break-all;"
+                    :style="archivoActivo && archivoActivo.ruta === arch.ruta ? 'background:var(--color-primario-suave);color:var(--color-primario);border-color:var(--color-primario);' : 'background:transparent;color:var(--color-texto);'"
+                    x-text="arch.ruta"></button>
+          </template>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-family:var(--fuente-mono);font-size:0.86rem;" x-text="archivoActivo ? archivoActivo.ruta : 'Selecciona un archivo'"></strong>
+          <button type="button" class="boton boton--secundario boton--xs" x-show="archivoActivo" @click="copiarArchivo()">Copiar código</button>
+        </div>
+        <pre class="codigo-bloque" style="max-height:540px;" x-text="archivoActivo ? archivoActivo.contenido : ''"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: DESCARGAS COORDINADAS + PARÁMETROS DEL ARTEFACTO -->
+  <section x-show="tab === 'descargas'" x-cloak>
+    <div class="tarjeta-app" style="margin-bottom:18px;">
+      <h2 style="font-size:1rem;margin-bottom:10px;">Parámetros del proyecto generado</h2>
+      <div class="rejilla-2">
+        <div class="campo-grupo" style="margin-bottom:0;">
+          <label for="opt_paquete_java">Paquete base Java</label>
+          <input id="opt_paquete_java" type="text" x-model="opciones.paquete_java" placeholder="com.diagramador.app">
+        </div>
+        <div class="campo-grupo" style="margin-bottom:0;">
+          <label for="opt_artefacto">Artifact ID (Maven)</label>
+          <input id="opt_artefacto" type="text" x-model="opciones.nombre_artefacto" placeholder="backend-uml">
+        </div>
+        <div class="campo-grupo" style="margin-bottom:0;">
+          <label for="opt_puerto">Puerto Spring Boot</label>
+          <input id="opt_puerto" type="number" min="1024" max="65535" x-model.number="opciones.puerto_servidor">
+        </div>
+        <div class="campo-grupo" style="margin-bottom:0;">
+          <label for="opt_flutter">Paquete Dart / Flutter</label>
+          <input id="opt_flutter" type="text" x-model="opciones.nombre_paquete_flutter" placeholder="app_uml_generada">
+        </div>
+      </div>
+    </div>
+
+    <div class="rejilla-tarjetas">
+      <article class="tarjeta-app">
+        <span class="pildora pildora--primario" style="margin-bottom:8px;">Recomendado · 2.º Parcial</span>
+        <h2 style="font-size:1.1rem;margin-bottom:6px;">Paquete Full-Stack Coordinado</h2>
+        <p style="font-size:0.86rem;color:var(--color-texto-suave);margin-bottom:14px;">
+          Incluye <code>backend-springboot/</code> y <code>app-flutter/</code> sincronizados bajo el mismo contrato REST, <code>/api/sync</code>, <code>data.sql</code>, Docker y colección Postman.
+        </p>
+        <a class="boton" :href="'{% url 'generacion:descargar_fullstack' diagrama_id=diagrama.id %}' + queryOpciones()">Descargar Full-Stack (.zip)</a>
+      </article>
+
+      <article class="tarjeta-app">
+        <span class="pildora pildora--info" style="margin-bottom:8px;">Java 17 · Spring Boot 3</span>
+        <h2 style="font-size:1.1rem;margin-bottom:6px;">Backend Spring Boot Completo</h2>
+        <p style="font-size:0.86rem;color:var(--color-texto-suave);margin-bottom:14px;">
+          Entidades JPA con relaciones (<code>@OneToMany</code>, <code>@ManyToOne</code>, herencia <code>JOINED</code>, enums), DTOs con validación, reglas de negocio compiladas y Postman.
+        </p>
+        <a class="boton boton--secundario" :href="'{% url 'generacion:descargar_backend' diagrama_id=diagrama.id %}' + queryOpciones()">Descargar Spring Boot (.zip)</a>
+      </article>
+
+      <article class="tarjeta-app">
+        <span class="pildora pildora--exito" style="margin-bottom:8px;">Flutter 3 · ThemeV2 · Offline</span>
+        <h2 style="font-size:1.1rem;margin-bottom:6px;">App Móvil Flutter + Voz Offline</h2>
+        <p style="font-size:0.86rem;color:var(--color-texto-suave);margin-bottom:14px;">
+          Aplica tus estilos visuales guardados, CRUD por formularios y por voz offline en español, SQLite persistente con cola de sincronización y pruebas de widget.
+        </p>
+        <a class="boton boton--secundario" :href="'{% url 'generacion:descargar_movil' diagrama_id=diagrama.id %}' + queryOpciones()">Descargar Flutter (.zip)</a>
+      </article>
+    </div>
+
+    {% if historial %}
+    <section class="tarjeta-app" style="margin-top:18px;">
+      <h2 style="font-size:1rem;margin-bottom:10px;">Generaciones recientes</h2>
+      <div class="tabla-envoltura">
+        <table class="tabla-datos">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Hash del plan</th>
+              <th>Archivos</th>
+              <th>Tamaño</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for art in historial %}
+            <tr>
+              <td>{{ art.fecha_creacion|date:"d/m/Y H:i" }}</td>
+              <td><span class="pildora">{{ art.get_tipo_display }}</span></td>
+              <td><code>{{ art.canonical_hash }}</code></td>
+              <td>{{ art.total_archivos }}</td>
+              <td>{{ art.tamano_bytes|filesizeformat }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.data('estudioGeneracion', () => ({
+    tab: 'tema',
+    puedeEditar: false,
+    guardandoTema: false,
+    archivos: [],
+    filtroCat: 'todos',
+    archivoActivo: null,
+    tema: { colores: {} },
+    presets: {},
+    manifiesto: { entidades: [] },
+    wcag: { aprobado_wcag_aa: true, ratio_texto_superficie: 12, ratio_texto_fondo: 12, advertencias: [], texto_sobre_primario: '#FFFFFF' },
+    entidadPreviewIdx: 0,
+    opciones: {
+      paquete_java: '{{ plan.opciones.paquete_java|escapejs }}',
+      nombre_artefacto: '{{ plan.opciones.nombre_artefacto|escapejs }}',
+      puerto_servidor: {{ plan.opciones.puerto_servidor }},
+      nombre_paquete_flutter: '{{ plan.opciones.nombre_paquete_flutter|escapejs }}',
+    },
+
+    queryOpciones() {
+      const p = new URLSearchParams({
+        paquete_java: this.opciones.paquete_java || 'com.diagramador.app',
+        nombre_artefacto: this.opciones.nombre_artefacto || 'backend-uml',
+        puerto_servidor: String(this.opciones.puerto_servidor || 8080),
+        nombre_paquete_flutter: this.opciones.nombre_paquete_flutter || 'app_uml_generada',
+      });
+      return '?' + p.toString();
+    },
+
+    iniciar() {
+      this.puedeEditar = this.$el.dataset.puedeEditar === '1';
+      this.archivos = JSON.parse(document.getElementById('datos-archivos-gen').textContent);
+      this.tema = JSON.parse(document.getElementById('datos-tema-gen').textContent);
+      this.presets = JSON.parse(document.getElementById('datos-presets-gen').textContent);
+      this.manifiesto = JSON.parse(document.getElementById('datos-manifiesto-gen').textContent);
+      if (this.manifiesto.wcag) this.wcag = this.manifiesto.wcag;
+      if (this.archivos.length) this.archivoActivo = this.archivos[0];
+    },
+
+    csrf() {
+      const m = document.cookie.match(/csrftoken=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : '';
+    },
+
+    entidadActiva() {
+      const lista = this.manifiesto.entidades || [];
+      return lista[this.entidadPreviewIdx] || lista[0] || null;
+    },
+
+    aplicarPreset(clave) {
+      const p = this.presets[clave];
+      if (!p) return;
+      this.tema = {
+        ...this.tema,
+        ...p.tema,
+        colores: { ...p.tema.colores },
+        nombre_app: this.tema.nombre_app,
+        url_api_base: this.tema.url_api_base,
+      };
+    },
+
+    async guardarTema() {
+      this.guardandoTema = true;
+      try {
+        const res = await fetch(this.$el.dataset.urlGuardarTema, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrf() },
+          body: JSON.stringify(this.tema),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          this.tema = data.tema;
+          this.wcag = data.wcag;
+          window.mostrarToast('success', 'Estilos ThemeV2 guardados. El ZIP Flutter usará estos tokens.');
+        } else {
+          window.mostrarToast('error', data.mensaje || 'No se pudieron guardar los estilos.');
+        }
+      } finally {
+        this.guardandoTema = false;
+      }
+    },
+
+    archivosFiltrados() {
+      if (this.filtroCat === 'todos') return this.archivos;
+      return this.archivos.filter((a) => a.categoria === this.filtroCat);
+    },
+
+    async copiarArchivo() {
+      if (!this.archivoActivo) return;
+      await navigator.clipboard.writeText(this.archivoActivo.contenido);
+      window.mostrarToast('success', 'Código copiado al portapapeles.');
+    },
+  }));
+});
+</script>
+{% endblock %}

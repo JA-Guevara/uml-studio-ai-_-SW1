@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="contenedor pagina-app">
+  {% block app_cabecera %}{% endblock %}
+  <div class="pagina-app__cuerpo">
+    {% block app_contenido %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

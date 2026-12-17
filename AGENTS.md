@@ -1,42 +1,51 @@
-# AGENTS.md — reglas para cualquier agente (Claude, Codex, Copilot u otro)
+# AGENTS.md — reglas para trabajar en el proyecto (personas, Claude, Codex u otro agente)
 
-Proyecto: Diagramador UML colaborativo (Django). Módulo en curso: PAQ-01 Autenticación.
+Proyecto: Diagramador UML colaborativo · monolito modular en Django · IA local como único servicio externo.
 
 ## Antes de escribir código
-1. Lee `docs/autenticacion/PLAN.md` completo y busca tu tarjeta (T0.x … T6.x).
-2. Lee las últimas entradas de `docs/bitacora-agentes.md`.
-3. Trabaja en tu rama (`feat/a3-registro`, etc.). Nunca en `main`, salvo A6.
+1. Lee `docs/README.md` y, en orden, `docs/02-arquitectura.md`, `docs/03-estructura-del-proyecto.md` y `docs/05-plan-de-migracion.md`.
+2. Ubica la fase y el caso de uso en el que trabajas.
+3. Revisa las últimas entradas de `docs/bitacora.md`.
 
-## Reglas
-- **Propiedad única**: solo editas los archivos de tu tarjeta. Si necesitas otro, anótalo en la bitácora y avisa a su dueño.
-- **Contratos**: no cambies nombres de rutas, plantillas, contexto, mensajes ni firmas públicas de la sección 4 del plan.
-- `domain/` es Python puro: no importa Django, `config` ni `infrastructure` (lo vigila import-linter).
-- Casos de uso en `features/<caso>/services.py` (documentación 13.2). No crear `application/`.
-- Python 3.12, type hints, docstrings y nombres en español, sin abreviaturas raras.
-- Django 6.1: cerrar sesión solo por POST con CSRF.
+## Dónde va cada cosa
+| Qué | Dónde |
+|---|---|
+| Regla del negocio | `<app>/domain/` (Python puro) |
+| Caso de uso | `<app>/features/<caso>/services.py` |
+| Ruta, vista, formulario, consumer | `<app>/features/<caso>/` |
+| Tabla (ORM) | `<app>/infrastructure/models/` (y se reexporta en `<app>/models.py`) |
+| Servicio externo (IA) | `asistente_ia/infrastructure/` y **solo** se elige en `asistente_ia/contenedor.py` |
+| Lo que otra app puede usar | `<app>/api.py` |
+| Plantillas · estáticos | `<app>/templates/<app>/` · `<app>/static/<app>/` |
+
+## Las 5 reglas (las vigila import-linter)
+1. La vista solo llama a su `services.py`.
+2. `services.py` usa el ORM de su propia app; lo externo entra por un puerto de `domain/puertos.py`.
+3. La IA externa solo se importa en `asistente_ia/contenedor.py`.
+4. Una app solo importa `otra_app.api`.
+5. `domain/` no importa Django.
+
+## Interfaz
+- HTMX y Alpine se sirven desde `inicio/static/vendor/`, nunca desde un CDN. En `base.html`, `alpine.min.js` va al final.
+- Colores solo con los tokens `--color-*` de `global.css`.
+- Toasts para avisos, modal de confirmación antes de acciones destructivas y estado de carga en cada acción.
+- Los formularios funcionan sin JavaScript.
 
 ## Seguridad
-- Nunca escribas credenciales, claves o `DATABASE_URL` en código, pruebas, docs ni mensajes de commit. Usa `.env` (fuera de git).
-- No imprimas variables de entorno en la salida.
-- No ejecutes `migrate` contra Supabase. Solo SQLite con `settings.dev`. Producción la migra A6 con confirmación del usuario.
+- Nunca escribas credenciales, claves ni `DATABASE_URL` en código, pruebas, docs ni commits. Todo va en `.env`, que está fuera de git.
+- No imprimas variables de entorno.
+- La base PostgreSQL de la VM sirve **a la vez para desarrollo y producción** (laboratorio controlado). Corre `migrate` solo con migraciones revisadas y avisando al equipo, y nunca borres datos sin confirmación. Sin `DATABASE_URL` en `.env`, `settings.dev` usa SQLite local.
+- Desde la PC, PostgreSQL (con SSL) y Redis (con contraseña) de la VM se usan directo, con los datos de `.env`.
 - No borres archivos sin confirmación del usuario.
+- Logout solo por POST con CSRF.
 
-## Antes de entregar (definición de hecho)
+## Definición de hecho
 ```powershell
 .\venv\Scripts\python.exe manage.py check
 .\venv\Scripts\ruff.exe check .
 .\venv\Scripts\lint-imports.exe
-.\venv\Scripts\python.exe -m pytest src/diagramador/autenticacion -q
+.\venv\Scripts\python.exe -m pytest src/diagramador -q
 ```
 - Todo en verde.
-- Actualizaste el documento de tu tarjeta en `docs/` y agregaste tu entrada en `docs/bitacora-agentes.md`.
-- Commits pequeños con prefijo del agente: `[A3] registro: vista y ruta`.
-
-## Interfaz v2 (desde 2026-10-13)
-- Plan: `docs/interfaz-v2/PLAN.md`. Referencia visual exacta: `docs/interfaz-v2/maqueta.html` (ábrela en el navegador; cada bloque indica a qué archivo de Django se copia).
-- HTMX 2.0.4, Alpine.js 3.14.9 y las fuentes se sirven desde `inicio/static/vendor/`. Nunca desde un CDN en las plantillas.
-- En `base.html`, `alpine.min.js` es siempre el último script; los componentes se registran en `alpine:init`.
-- Colores solo con los tokens `--color-*` de `global.css`; nada de colores fijos en plantillas.
-- No cambies la lógica de autenticación ni los textos de los mensajes: las 36 pruebas existentes deben seguir en verde.
-- Los formularios deben funcionar igual con JavaScript desactivado.
-- Estándar para TODOS los módulos (no solo autenticación): interfaz dinámica y cuidada con el sistema visual v2, alertas emergentes (toasts para avisos y modal de confirmación antes de acciones destructivas como eliminar o quitar colaboradores) y estados de carga en cada acción.
+- Agrega una entrada en `docs/bitacora.md`; si tomaste una decisión de arquitectura, escribe un ADR en `docs/decisiones/`.
+- Commits pequeños por caso de uso: `feat(diagramas): gestionar_diagramas — crear y listar`.

@@ -1,0 +1,50 @@
+/// Modelo Dart 3 para la entidad UML `{{ entidad.nombre }}` con soporte offline-first.
+class {{ entidad.nombre }}Model {
+  final int? id;
+  final String syncId;
+  final String syncStatus;
+{% for atr in entidad.campos_requeridos_dto %}
+  final {{ atr.tipo_dart }} {{ atr.nombre_camel }};
+{% endfor %}
+
+  const {{ entidad.nombre }}Model({
+    this.id,
+    required this.syncId,
+    this.syncStatus = 'synced',
+{% for atr in entidad.campos_requeridos_dto %}
+    required this.{{ atr.nombre_camel }},
+{% endfor %}
+  });
+
+  factory {{ entidad.nombre }}Model.fromJson(Map<String, dynamic> json) {
+    return {{ entidad.nombre }}Model(
+      id: json['{{ entidad.nombre_pk }}'] is int ? json['{{ entidad.nombre_pk }}'] as int : null,
+      syncId: (json['syncId'] ?? 'local-${DateTime.now().microsecondsSinceEpoch}').toString(),
+      syncStatus: (json['syncStatus'] ?? 'synced').toString(),
+{% for atr in entidad.campos_requeridos_dto %}
+      {% if atr.tipo_dart == 'int' %}{{ atr.nombre_camel }}: int.tryParse((json['{{ atr.nombre_camel }}'] ?? 0).toString()) ?? 0,
+      {% elif atr.tipo_dart == 'double' %}{{ atr.nombre_camel }}: double.tryParse((json['{{ atr.nombre_camel }}'] ?? 0).toString()) ?? 0.0,
+      {% elif atr.tipo_dart == 'bool' %}{{ atr.nombre_camel }}: json['{{ atr.nombre_camel }}'] == true || json['{{ atr.nombre_camel }}'] == 1,
+      {% else %}{{ atr.nombre_camel }}: (json['{{ atr.nombre_camel }}'] ?? '').toString(),
+      {% endif %}
+{% endfor %}
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    if (id != null) '{{ entidad.nombre_pk }}': id,
+    'syncId': syncId,
+    'syncStatus': syncStatus,
+{% for atr in entidad.campos_requeridos_dto %}
+    '{{ atr.nombre_camel }}': {{ atr.nombre_camel }},
+{% endfor %}
+  };
+
+  String resumen() {
+{% if entidad.campos_requeridos_dto %}
+    {% if entidad.campos_requeridos_dto[0].tipo_dart == 'String' %}return {{ entidad.campos_requeridos_dto[0].nombre_camel }};{% else %}return {{ entidad.campos_requeridos_dto[0].nombre_camel }}.toString();{% endif %}
+{% else %}
+    return '{{ entidad.nombre }} #$syncId';
+{% endif %}
+  }
+}

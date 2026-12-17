@@ -1,0 +1,102 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Invitaciones y notificaciones · Diagramador UML{% endblock %}
+
+{% block app_contenido %}
+<div class="cabecera-pagina">
+  <div>
+    <h1>Invitaciones y notificaciones</h1>
+    <p class="cabecera-pagina__subtitulo">Acepta o rechaza invitaciones a diagramas compartidos y revisa la actividad reciente.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% if no_leidas %}
+    <form method="post" action="{% url 'colaboracion:marcar_todas_leidas' %}">
+      {% csrf_token %}
+      <button type="submit" class="boton boton--secundario">Marcar todas como leídas ({{ no_leidas }})</button>
+    </form>
+    {% endif %}
+    <a class="boton" href="{% url 'diagramas:lista' %}">Ir a mis diagramas</a>
+  </div>
+</div>
+
+<div class="rejilla-2" style="align-items:start;">
+  <!-- Invitaciones pendientes -->
+  <section class="tarjeta-app">
+    <h2 style="font-size:1.05rem;margin-bottom:14px;">Invitaciones pendientes ({{ invitaciones|length }})</h2>
+    {% if invitaciones %}
+    <div style="display:grid;gap:12px;">
+      {% for item in invitaciones %}
+      <article style="padding:14px;border:1px solid var(--color-borde-fuerte);border-radius:12px;background:var(--color-superficie-2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <strong>{{ item.diagrama.titulo }}</strong>
+          <span class="pildora pildora--primario">{{ item.invitacion.rol|title }}</span>
+        </div>
+        <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:8px;">
+          Invitado por <strong>{{ item.remitente.nombre }}</strong> · Vence {{ item.invitacion.expira_en|date:"d/m/Y H:i" }}
+        </p>
+        {% if item.invitacion.mensaje %}
+        <p style="font-size:0.84rem;font-style:italic;margin-bottom:10px;">«{{ item.invitacion.mensaje }}»</p>
+        {% endif %}
+        <div style="display:flex;gap:8px;">
+          <form method="post" action="{% url 'colaboracion:aceptar_invitacion' invitacion_id=item.invitacion.id %}">
+            {% csrf_token %}
+            <button type="submit" class="boton boton--xs">Aceptar y abrir</button>
+          </form>
+          <form method="post" action="{% url 'colaboracion:rechazar_invitacion' invitacion_id=item.invitacion.id %}">
+            {% csrf_token %}
+            <button type="submit" class="boton boton--secundario boton--xs">Rechazar</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="estado-vacio" style="padding:28px 16px;">
+      <strong>Sin invitaciones pendientes</strong>
+      <p style="font-size:0.86rem;">Cuando un compañero te invite a un diagrama UML aparecerá aquí.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Notificaciones -->
+  <section class="tarjeta-app">
+    <h2 style="font-size:1.05rem;margin-bottom:14px;">Notificaciones recientes</h2>
+    {% if notificaciones %}
+    <div style="display:grid;gap:8px;">
+      {% for n in notificaciones %}
+      <div style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;opacity:{% if n.leida %}0.75{% else %}1{% endif %};">
+        <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;">
+          <div>
+            <strong style="font-size:0.88rem;display:block;">
+              {% if not n.leida %}<span style="color:var(--color-primario);">● </span>{% endif %}
+              {{ n.titulo }}
+            </strong>
+            {% if n.cuerpo %}
+            <p style="font-size:0.82rem;color:var(--color-texto-suave);margin-top:3px;">{{ n.cuerpo }}</p>
+            {% endif %}
+            <span style="font-size:0.75rem;color:var(--color-texto-suave);">{{ n.fecha_creacion|date:"d/m/Y H:i" }}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            {% if n.enlace %}
+            <a href="{{ n.enlace }}" class="boton boton--secundario boton--xs">Abrir</a>
+            {% endif %}
+            {% if not n.leida %}
+            <form method="post" action="{% url 'colaboracion:marcar_notificacion' notificacion_id=n.id %}">
+              {% csrf_token %}
+              <button type="submit" class="boton boton--secundario boton--xs">Leída</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="estado-vacio" style="padding:28px 16px;">
+      <strong>Todo al día</strong>
+      <p style="font-size:0.86rem;">Aquí aparecerán avisos de versiones, cambios de rol e invitaciones.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

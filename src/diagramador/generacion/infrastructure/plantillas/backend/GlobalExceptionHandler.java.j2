@@ -1,0 +1,45 @@
+package {{ plan.opciones.paquete_java }}.exception;
+
+import jakarta.persistence.EntityNotFoundException;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(EntityNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+            "error", "NO_ENCONTRADO",
+            "mensaje", ex.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> campos = new HashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(err -> campos.put(err.getField(), err.getDefaultMessage()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+            "error", "VALIDACION",
+            "mensaje", "Revisa los campos enviados.",
+            "campos", campos,
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleBusiness(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+            "error", "REGLA_NEGOCIO",
+            "mensaje", ex.getMessage(),
+            "timestamp", Instant.now().toString()
+        ));
+    }
+}

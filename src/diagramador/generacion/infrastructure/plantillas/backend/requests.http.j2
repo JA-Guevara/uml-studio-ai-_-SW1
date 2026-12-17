@@ -1,0 +1,16 @@
+@baseUrl = http://localhost:{{ plan.opciones.puerto_servidor }}
+
+### Verificar salud y sincronización
+GET {{ '{{baseUrl}}' }}/api/sync/health
+
+{% for entidad in plan.entidades %}{% if not entidad.es_abstracta %}
+### Listar {{ entidad.nombre }}
+GET {{ '{{baseUrl}}' }}{{ entidad.ruta_api }}
+
+### Crear {{ entidad.nombre }}
+POST {{ '{{baseUrl}}' }}{{ entidad.ruta_api }}
+Content-Type: application/json
+
+{{ entidad_payloads[entidad.nombre] }}
+
+{% endif %}{% endfor %}

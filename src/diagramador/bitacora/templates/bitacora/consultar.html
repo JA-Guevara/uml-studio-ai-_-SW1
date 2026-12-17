@@ -1,0 +1,97 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Bitácora · {{ diagrama.titulo }}{% endblock %}
+
+{% block app_contenido %}
+<div class="cabecera-pagina">
+  <div>
+    <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:4px;">
+      <a href="{% url 'bitacora:sistema' %}">← Volver a Bitácora del sistema</a>
+    </p>
+    <span class="etiqueta">Auditoría del sistema</span>
+    <h1>Bitácora de actividad · {{ diagrama.titulo }}</h1>
+    <p class="cabecera-pagina__subtitulo">Registro auditable de eventos del sistema (quién hizo qué y cuándo). Independiente del control de versiones interno del diagrama.</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <span class="pildora {% if fuente == 'redis_streams' %}pildora--exito{% else %}pildora--info{% endif %}">
+      Motor: {% if fuente == 'redis_streams' %}Redis Streams (en vivo){% else %}PostgreSQL (respaldo activo){% endif %}
+    </span>
+    <a class="boton boton--secundario boton--sm" href="{% url 'bitacora:sistema' %}">Ver toda la bitácora</a>
+  </div>
+</div>
+
+<!-- Resumen por participante -->
+{% if aportes %}
+<section class="tarjeta-app" style="margin-bottom:16px;">
+  <h2 style="font-size:1rem;margin-bottom:12px;">Aportes por integrante</h2>
+  <div class="rejilla-tarjetas">
+    {% for ap in aportes %}
+    <article style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong>{{ ap.nombre }}</strong>
+        <span class="pildora pildora--primario">{{ ap.total_cambios }} eventos</span>
+      </div>
+      <ul style="margin:0;padding-left:16px;font-size:0.8rem;color:var(--color-texto-suave);">
+        {% for acc in ap.ultimas_acciones %}
+        <li>{{ acc }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Filtros -->
+<section class="tarjeta-app">
+  <form method="get" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px;">
+    <div class="campo-grupo" style="margin-bottom:0;min-width:190px;">
+      <label for="f-origen">Origen</label>
+      <select id="f-origen" name="origen">
+        <option value="">Todos los orígenes</option>
+        <option value="ui" {% if filtro_origen == 'ui' %}selected{% endif %}>Edición manual (UI)</option>
+        <option value="ia" {% if filtro_origen == 'ia' %}selected{% endif %}>Asistente IA</option>
+        <option value="xmi" {% if filtro_origen == 'xmi' %}selected{% endif %}>Intercambio XMI</option>
+        <option value="colaboracion" {% if filtro_origen == 'colaboracion' %}selected{% endif %}>Colaboración</option>
+        <option value="generacion" {% if filtro_origen == 'generacion' %}selected{% endif %}>Generación de código</option>
+      </select>
+    </div>
+    <button type="submit" class="boton boton--secundario">Filtrar</button>
+    {% if filtro_origen or filtro_usuario %}
+    <a class="boton boton--secundario" href="{% url 'bitacora:consultar' diagrama_id=diagrama.id %}">Limpiar</a>
+    {% endif %}
+  </form>
+
+  {% if eventos %}
+  <div class="tabla-envoltura">
+    <table class="tabla-datos">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Participante</th>
+          <th>Origen</th>
+          <th>Acción</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in eventos %}
+        <tr>
+          <td style="white-space:nowrap;font-family:var(--fuente-mono);font-size:0.8rem;">{{ ev.fecha_iso|slice:":10" }} {{ ev.fecha_iso|slice:"11:19" }}</td>
+          <td><strong>{{ ev.autor_nombre }}</strong></td>
+          <td><span class="pildora">{{ ev.origen|upper }}</span></td>
+          <td>{{ ev.accion_etiqueta }}</td>
+          <td>{{ ev.resumen }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="estado-vacio" style="padding:32px 16px;">
+    <strong>No hay eventos registrados con este filtro</strong>
+    <p style="font-size:0.86rem;">Cada cambio en el lienzo, sugerencia de la IA o invitación aparecerá automáticamente aquí.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

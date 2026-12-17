@@ -1,0 +1,16 @@
+package {{ plan.opciones.paquete_java }}.repository;
+
+import {{ plan.opciones.paquete_java }}.model.{{ entidad.nombre }};
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface {{ entidad.nombre }}Repository extends JpaRepository<{{ entidad.nombre }}, {{ entidad.tipo_pk_java }}> {
+    List<{{ entidad.nombre }}> findByDeletedFalse();
+    Optional<{{ entidad.nombre }}> findBySyncId(String syncId);
+    List<{{ entidad.nombre }}> findByUpdatedAtAfter(Instant since);
+}

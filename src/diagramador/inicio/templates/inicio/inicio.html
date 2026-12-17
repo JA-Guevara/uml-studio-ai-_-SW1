@@ -4,7 +4,7 @@
 {% block title %}Diagramador de Diagramas de Clases UML 2.5 · Inicio{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="{% static 'inicio/css/inicio.css' %}">
+  <link rel="stylesheet" href="{% static 'inicio/css/inicio.css' %}?v=20261217b">
 {% endblock %}
 
 {% block content %}
@@ -12,51 +12,88 @@
   <div class="contenedor">
     <div class="bienvenida">
       <div>
-        <span class="etiqueta">Tu espacio de trabajo</span>
+        <span class="etiqueta">Tu espacio de trabajo CASE</span>
         <h1>Hola, {{ user.nombre|default:user.correo }}</h1>
-        <p>Tu cuenta está activa. El módulo de modelado interactivo y canvas UML se activará en PAQ-02.</p>
+        <p>
+          Tienes <strong>{{ total_diagramas }}</strong> diagrama(s) activos ·
+          Motor IA: <strong>{{ salud_ia.proveedor_activo }}</strong>
+          {% if invitaciones_pendientes %} · <strong>{{ invitaciones_pendientes }}</strong> invitación(es) pendiente(s){% endif %}.
+        </p>
       </div>
-      <button class="boton" type="button" aria-disabled="true" title="Disponible con el módulo Diagramas">
+      <a class="boton" href="{% url 'diagramas:lista' %}?nuevo=1">
         {% include 'components/icono.html' with nombre='mas' clase='' %}
-        <span>Nuevo diagrama</span>
-      </button>
+        <span>Nuevo proyecto</span>
+      </a>
     </div>
 
     <div class="atajos">
-      <a class="atajo" href="#" aria-disabled="true">
+      <a class="atajo" href="{% url 'diagramas:lista' %}?nuevo=1&modo=imagen">
         <span class="funcion__icono">
-          {% include 'components/icono.html' with nombre='diagrama' clase='' %}
+          {% include 'components/icono.html' with nombre='camara' clase='' %}
         </span>
         <div>
-          <strong>Nuevo diagrama <span class="pronto">Pronto</span></strong>
-          <p>Empieza un diagrama de clases vacío o desde plantilla.</p>
+          <strong>Crear desde foto o cámara</strong>
+          <p>Fotografía una pizarra o sube un boceto y genera tu diagrama con IA.</p>
         </div>
       </a>
-      <a class="atajo" href="#" aria-disabled="true">
+      <a class="atajo" href="{% url 'diagramas:lista' %}?nuevo=1&modo=xmi">
         <span class="funcion__icono">
           {% include 'components/icono.html' with nombre='subir' clase='' %}
         </span>
         <div>
-          <strong>Importar XMI <span class="pronto">Pronto</span></strong>
-          <p>Trae un modelo compatible con Enterprise Architect.</p>
+          <strong>Importar XMI (EA 1.1)</strong>
+          <p>Trae un modelo de Enterprise Architect sin perder relaciones ni posiciones.</p>
         </div>
       </a>
-      <a class="atajo" href="#" aria-disabled="true">
+      <a class="atajo" href="{% url 'diagramas:lista' %}">
         <span class="funcion__icono">
-          {% include 'components/icono.html' with nombre='equipo' clase='' %}
+          {% include 'components/icono.html' with nombre='diagrama' clase='' %}
         </span>
         <div>
-          <strong>Invitaciones <span class="pronto">Pronto</span></strong>
-          <p>Acepta y colabora en diagramas que te compartan.</p>
+          <strong>Mis diagramas y plantillas</strong>
+          <p>Accede a tus proyectos, plantillas base y colaboración en vivo.</p>
         </div>
       </a>
     </div>
 
+    {% if diagramas_recientes %}
+    <section style="margin-top:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="font-size:1.15rem;">Diagramas recientes</h2>
+        <a class="boton boton--secundario boton--xs" href="{% url 'diagramas:lista' %}">Ver todos</a>
+      </div>
+      <div class="rejilla-tarjetas">
+        {% for d in diagramas_recientes %}
+        <article class="tarjeta-app" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <strong style="font-size:1rem;">{{ d.titulo }}</strong>
+              <span class="pildora">rev. {{ d.revision }}</span>
+            </div>
+            <p style="font-size:0.84rem;color:var(--color-texto-suave);">
+              {{ d.total_clases }} clases · {{ d.total_relaciones }} relaciones · {{ d.total_notas }} notas
+            </p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a class="boton boton--xs" href="{% url 'diagramas:lienzo' slug=d.slug %}">Abrir lienzo</a>
+            <a class="boton boton--secundario boton--xs" href="{% url 'generacion:panel_generacion' diagrama_id=d.id %}">Generar código</a>
+            <a class="boton boton--secundario boton--xs" href="{% url 'colaboracion:compartir' diagrama_id=d.id %}">QR</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% else %}
     <div class="vacio">
       {% include 'components/icono.html' with nombre='clases' clase='icono--lg' %}
       <h2>Aún no tienes diagramas creados</h2>
-      <p>Cuando el módulo Diagramas esté listo, aquí verás tus diagramas de clases y los que tus compañeros de equipo compartan contigo.</p>
+      <p>Crea tu primer diagrama UML 2.5 desde una plantilla o importa un XMI de Enterprise Architect para comenzar.</p>
+      <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a class="boton" href="{% url 'diagramas:lista' %}">Crear mi primer diagrama</a>
+        <a class="boton boton--secundario" href="{% url 'intercambio_xmi:importar' %}">Importar XMI</a>
+      </div>
     </div>
+    {% endif %}
   </div>
 {% else %}
   <section class="heroe">
@@ -64,7 +101,7 @@
       <div>
         <span class="insignia"><b>UML 2.5</b>Herramienta CASE colaborativa</span>
         <h1>Diseña tus clases <em>en equipo</em> y genera el backend en minutos</h1>
-        <p class="heroe__texto">Dibuja diagramas de clases con tu equipo en tiempo real, intercambia modelos con Enterprise Architect y genera un proyecto Spring Boot y una app Flutter desde el mismo diagrama.</p>
+        <p class="heroe__texto">Dibuja diagramas de clases con tu equipo en tiempo real, colabora con IA local, intercambia XMI con Enterprise Architect y genera un proyecto Spring Boot 3 y una app Flutter coordinados desde el mismo modelo.</p>
         <div class="heroe__acciones">
           <a class="boton boton--grande" href="{% url 'autenticacion:registrar_usuario' %}">
             <span>Crear cuenta gratis</span>
@@ -74,8 +111,8 @@
         </div>
         <div class="heroe__datos">
           <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}Edición simultánea con bloqueo</span>
-          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}XMI compatible con EA</span>
-          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}PostgreSQL listo</span>
+          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}XMI 1.1 sin pérdida</span>
+          <span>{% include 'components/icono.html' with nombre='check' clase='icono--sm' %}Spring Boot + Flutter + IA local</span>
         </div>
       </div>
       <div>
@@ -89,7 +126,7 @@
       <div class="seccion__cabecera">
         <span class="etiqueta">Funciones</span>
         <h2>Todo el ciclo, del diagrama al código</h2>
-        <p>Cada módulo responde a un caso de uso del proyecto. El primero ya está listo: tu cuenta segura.</p>
+        <p>Todos los módulos del 1.er y 2.º parcial integrados bajo una arquitectura modular verificada.</p>
       </div>
       <div class="funciones">
         {% for f in funciones %}

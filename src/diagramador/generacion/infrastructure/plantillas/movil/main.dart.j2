@@ -1,0 +1,41 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'screens/home_screen.dart';
+import 'services/local_store.dart';
+import 'services/sync_service.dart';
+import 'theme/app_theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final OfflineStorage store = kIsWeb ? MemoryOfflineStore() : SqliteOfflineStore();
+  await store.init();
+  final sync = SyncApiService(store: store);
+  runApp(DiagramadorGeneratedApp(store: store, syncService: sync));
+}
+
+class DiagramadorGeneratedApp extends StatelessWidget {
+  final OfflineStorage store;
+  final SyncApiService syncService;
+  final bool habilitarAutoSync;
+
+  const DiagramadorGeneratedApp({
+    super.key,
+    required this.store,
+    required this.syncService,
+    this.habilitarAutoSync = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: {{ plan.tema.nombre_app | dart_literal }},
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.buildTheme(),
+      home: HomeScreen(
+        store: store,
+        syncService: syncService,
+        habilitarAutoSync: habilitarAutoSync,
+      ),
+    );
+  }
+}

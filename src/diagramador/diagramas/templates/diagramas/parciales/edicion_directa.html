@@ -1,0 +1,300 @@
+<!-- Modales de Propiedades UML 2.5 estilo Enterprise Architect / draw.io -->
+<div x-data="edicionDirectaUML()"
+     @editar-clase-uml.window="abrirClaseDirecta($event.detail.id, $event.detail.tab || 'general', $event.detail.accion || null)"
+     @editar-relacion-uml.window="abrirRelacionDirecta($event.detail.id)"
+     @editar-nota-uml.window="abrirNotaDirecta($event.detail.id)"
+     @keydown.escape.window="if (claseDirectaAbierta) cerrarClaseDirecta(); if (relacionDirectaAbierta) cerrarRelacionDirecta(); if (notaDirectaAbierta) cerrarNotaDirecta();">
+
+  <!-- 1. MODAL PROPIEDADES DE CLASE / INTERFAZ / ABSTRACTA / ENUMERACIÓN -->
+  <div x-show="claseDirectaAbierta" x-cloak class="modal-velo">
+    <template x-if="claseDirecta">
+      <form class="modal-caja modal-caja--amplia" role="dialog" aria-modal="true" aria-labelledby="titulo-edicion-directa"
+            @click.outside="cerrarClaseDirecta()"
+            @submit.prevent="guardarClaseDirecta()" @keydown.ctrl.z.stop @keydown.ctrl.y.stop style="max-height:90vh;overflow:auto;">
+        <div class="modal-caja__cabecera" style="justify-content:space-between;">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="modal-caja__icono">◫</div>
+            <div>
+              <h2 id="titulo-edicion-directa">Propiedades · <span x-text="claseDirecta.nombre || 'Elemento UML'"></span></h2>
+              <p x-text="soloLecturaClaseDirecta ? 'Modo solo lectura (consulta)' : 'Edita estructura, visibilidad, tipos, parámetros y reglas de negocio.'"></p>
+            </div>
+          </div>
+          <button type="button" class="boton boton--fantasma boton--icono" @click="cerrarClaseDirecta()" aria-label="Cerrar">×</button>
+        </div>
+
+        <!-- Pestañas estilo Enterprise Architect -->
+        <div class="pestanas" role="tablist" style="margin-bottom:14px;">
+          <button type="button" class="pestana" :class="tabClaseDirecta === 'general' ? 'pestana--activa' : ''" @click="tabClaseDirecta = 'general'">General</button>
+          <button type="button" class="pestana" x-show="claseDirecta.tipo_elemento !== 'enumeracion'"
+                  :class="tabClaseDirecta === 'atributos' ? 'pestana--activa' : ''" @click="tabClaseDirecta = 'atributos'">
+            Atributos (<span x-text="(claseDirecta.atributos || []).length"></span>)
+          </button>
+          <button type="button" class="pestana" x-show="claseDirecta.tipo_elemento !== 'enumeracion'"
+                  :class="tabClaseDirecta === 'metodos' ? 'pestana--activa' : ''" @click="tabClaseDirecta = 'metodos'">
+            Métodos y Reglas (<span x-text="(claseDirecta.metodos || []).length"></span>)
+          </button>
+          <button type="button" class="pestana" x-show="claseDirecta.tipo_elemento === 'enumeracion'"
+                  :class="tabClaseDirecta === 'enum' ? 'pestana--activa' : ''" @click="tabClaseDirecta = 'enum'">
+            Valores Enum (<span x-text="(claseDirecta.valores_enum || []).length"></span>)
+          </button>
+        </div>
+
+        <!-- TAB GENERAL -->
+        <div x-show="tabClaseDirecta === 'general'">
+          <div class="rejilla-2" style="gap:10px;">
+            <div class="campo-grupo">
+              <label for="nombre-clase-directa">Nombre UML (PascalCase)</label>
+              <input id="nombre-clase-directa" x-ref="nombreClaseDirecta" :disabled="soloLecturaClaseDirecta" x-model="claseDirecta.nombre" maxlength="100" required>
+            </div>
+            <div class="campo-grupo">
+              <label for="tipo-clase-directa">Tipo de clasificador</label>
+              <select id="tipo-clase-directa" :disabled="soloLecturaClaseDirecta" x-model="claseDirecta.tipo_elemento">
+                <option value="clase">Clase concreta</option>
+                <option value="interfaz">«interface» Interfaz</option>
+                <option value="abstracta">Clase abstracta</option>
+                <option value="enumeracion">«enum» Enumeración</option>
+              </select>
+            </div>
+          </div>
+          <div class="campo-grupo">
+            <label for="estereotipo-clase-directa">Estereotipo (opcional)</label>
+            <input id="estereotipo-clase-directa" :disabled="soloLecturaClaseDirecta" x-model="claseDirecta.estereotipo" maxlength="60" placeholder="entity, dto, service, aggregate">
+          </div>
+          <div class="campo-grupo">
+            <label for="desc-clase-directa">Descripción / responsabilidad</label>
+            <textarea id="desc-clase-directa" rows="2" :disabled="soloLecturaClaseDirecta" x-model="claseDirecta.descripcion" maxlength="500" placeholder="Responsabilidad de esta clase en el dominio"></textarea>
+          </div>
+        </div>
+
+        <!-- TAB VALORES ENUM -->
+        <div x-show="tabClaseDirecta === 'enum' && claseDirecta.tipo_elemento === 'enumeracion'">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong>Constantes de la enumeración</strong>
+            <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta"
+                    @click="claseDirecta.valores_enum.push('VALOR_' + (claseDirecta.valores_enum.length + 1))">+ Valor</button>
+          </div>
+          <template x-for="(v,i) in claseDirecta.valores_enum" :key="i">
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <input aria-label="Valor de enumeración" :disabled="soloLecturaClaseDirecta" x-model="claseDirecta.valores_enum[i]" maxlength="80" required>
+              <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.valores_enum.splice(i,1)">Quitar</button>
+            </div>
+          </template>
+        </div>
+
+        <!-- TAB ATRIBUTOS -->
+        <div x-show="tabClaseDirecta === 'atributos' && claseDirecta.tipo_elemento !== 'enumeracion'">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <strong>Atributos UML 2.5</strong>
+            <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="nuevoAtributoDirecto()">+ Atributo</button>
+          </div>
+          <template x-if="!claseDirecta.atributos.length">
+            <p class="campo-ayuda" style="padding:10px 0;">Esta clase aún no tiene atributos. Pulsa «+ Atributo» para añadir.</p>
+          </template>
+          <template x-for="(atributo,i) in claseDirecta.atributos" :key="atributo.id">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--color-borde);border-radius:9px;background:var(--color-superficie-2);">
+              <select aria-label="Visibilidad de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.visibilidad" style="width:58px;">
+                <option value="-">-</option><option value="+">+</option><option value="#">#</option><option value="~">~</option>
+              </select>
+              <input aria-label="Nombre de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.nombre" maxlength="80" required placeholder="nombre" style="flex:1;min-width:120px;">
+              <input aria-label="Tipo de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.tipo" maxlength="80" list="tipos-uml-std" required placeholder="String" style="flex:1;min-width:105px;">
+              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.es_clave_primaria"> PK</label>
+              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.es_estatico"> Static</label>
+              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.requerido"> Req</label>
+              <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.atributos.splice(i,1)" style="color:var(--color-error);">×</button>
+            </div>
+          </template>
+        </div>
+
+        <!-- TAB MÉTODOS Y REGLAS DE NEGOCIO -->
+        <div x-show="tabClaseDirecta === 'metodos' && claseDirecta.tipo_elemento !== 'enumeracion'">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <strong>Operaciones, parámetros y reglas de negocio</strong>
+            <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="nuevoMetodoDirecto()">+ Método</button>
+          </div>
+          <template x-if="!claseDirecta.metodos.length">
+            <p class="campo-ayuda" style="padding:10px 0;">Aún no hay métodos definidos. Agrega métodos para especificar acciones de negocio que viajan a Spring Boot y Flutter.</p>
+          </template>
+          <template x-for="(metodo,i) in claseDirecta.metodos" :key="metodo.id">
+            <div class="tarjeta-app" style="padding:10px;margin-top:8px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                <select aria-label="Visibilidad de método" :disabled="soloLecturaClaseDirecta" x-model="metodo.visibilidad" style="width:58px;">
+                  <option value="+">+</option><option value="-">-</option><option value="#">#</option><option value="~">~</option>
+                </select>
+                <input aria-label="Nombre de método" :disabled="soloLecturaClaseDirecta" x-model="metodo.nombre" maxlength="80" required placeholder="operacion" style="flex:1;min-width:120px;">
+                <input aria-label="Tipo de retorno" :disabled="soloLecturaClaseDirecta" x-model="metodo.tipo_retorno" maxlength="80" list="tipos-uml-std" required placeholder="void" style="flex:1;min-width:95px;">
+                <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.metodos.splice(i,1)" style="color:var(--color-error);">×</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;">
+                <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="nuevoParametroDirecto(metodo)">+ Parámetro</button>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="pildora" :class="metodo.especificacion && metodo.especificacion.descripcion_funcional ? 'pildora--exito' : ''"
+                        x-text="metodo.especificacion && metodo.especificacion.descripcion_funcional ? '⚡ Con reglas (' + metodo.especificacion.exposicion + ')' : 'Sin reglas aún'"></span>
+                  <button type="button" class="boton boton--secundario boton--xs" @click="abrirReglasDesdeDirecta(metodo)">⚡ Reglas de negocio</button>
+                </div>
+              </div>
+              <template x-for="(p,j) in (metodo.parametros || [])" :key="j">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;padding-left:10px;border-left:2px solid var(--color-primario-suave);">
+                  <input aria-label="Nombre de parámetro" :disabled="soloLecturaClaseDirecta" x-model="p.nombre" maxlength="80" required style="flex:1;min-width:90px;">
+                  <input aria-label="Tipo de parámetro" :disabled="soloLecturaClaseDirecta" x-model="p.tipo" maxlength="80" required list="tipos-uml-std" style="flex:1;min-width:90px;">
+                  <label style="font-size:0.78rem;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="p.requerido"> Req</label>
+                  <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="metodo.parametros.splice(j,1)">Quitar</button>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+
+        <p class="alerta alerta--error" role="alert" x-show="errorClaseDirecta" x-text="errorClaseDirecta" style="margin-top:12px;"></p>
+
+        <div class="modal-caja__acciones" style="margin-top:16px;justify-content:space-between;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;" x-show="!soloLecturaClaseDirecta">
+            <button type="button" class="boton boton--secundario boton--xs" @click="cerrarClaseDirecta(); duplicarClaseActual()">Duplicar</button>
+            <button type="button" class="boton boton--peligro boton--xs" @click="cerrarClaseDirecta(); eliminarClaseActual()">Eliminar clase</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <button type="button" class="boton boton--secundario" @click="cerrarClaseDirecta()" x-text="soloLecturaClaseDirecta ? 'Cerrar' : 'Cancelar'"></button>
+            <button type="submit" class="boton" x-show="!soloLecturaClaseDirecta">Guardar cambios</button>
+          </div>
+        </div>
+      </form>
+    </template>
+  </div>
+
+  <!-- 2. MODAL PROPIEDADES DE RELACIÓN UML 2.5 -->
+  <div x-show="relacionDirectaAbierta" x-cloak class="modal-velo">
+    <template x-if="relacionDirecta">
+      <form class="modal-caja modal-caja--amplia" role="dialog" aria-modal="true" aria-labelledby="titulo-rel-directa"
+            @click.outside="cerrarRelacionDirecta()"
+            @submit.prevent="guardarRelacionDirecta()" @keydown.ctrl.z.stop @keydown.ctrl.y.stop>
+        <div class="modal-caja__cabecera" style="justify-content:space-between;">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="modal-caja__icono">⇄</div>
+            <div>
+              <h2 id="titulo-rel-directa">Propiedades de relación UML 2.5</h2>
+              <p x-text="nombreClase(relacionDirecta.origen_id) + ' → ' + nombreClase(relacionDirecta.destino_id)"></p>
+            </div>
+          </div>
+          <button type="button" class="boton boton--fantasma boton--icono" @click="cerrarRelacionDirecta()" aria-label="Cerrar">×</button>
+        </div>
+
+        <div class="campo-grupo">
+          <label>Tipo de relación UML 2.5</label>
+          <select :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.tipo">
+            <option value="asociacion">── Asociación</option>
+            <option value="dirigida">─→ Asociación dirigida</option>
+            <option value="herencia">─▷ Herencia (Generalización)</option>
+            <option value="realizacion">┄▷ Realización (Interfaz)</option>
+            <option value="agregacion">◇─ Agregación</option>
+            <option value="composicion">◆─ Composición</option>
+            <option value="dependencia">┄→ Dependencia</option>
+          </select>
+        </div>
+
+        <div class="rejilla-2" style="gap:10px;">
+          <div class="campo-grupo">
+            <label>Clase origen</label>
+            <select :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.origen_id">
+              <template x-for="c in modelo.clases" :key="c.id">
+                <option :value="c.id" :selected="relacionDirecta.origen_id === c.id" x-text="c.nombre"></option>
+              </template>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label>Clase destino</label>
+            <select :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.destino_id">
+              <template x-for="c in modelo.clases" :key="c.id">
+                <option :value="c.id" :selected="relacionDirecta.destino_id === c.id" x-text="c.nombre"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;" x-show="!soloLecturaRelacionDirecta">
+          <button type="button" class="boton boton--secundario boton--xs boton--bloque" @click="invertirRelacionDirecta()">⇄ Invertir dirección, multiplicidades y roles</button>
+        </div>
+
+        <div class="campo-grupo">
+          <label>Etiqueta / verbo</label>
+          <input type="text" :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.etiqueta" placeholder="Ej. realiza, contiene, incluye">
+        </div>
+
+        <div class="rejilla-2" style="gap:10px;">
+          <div class="campo-grupo">
+            <label>Multiplicidad origen</label>
+            <input type="text" :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.multiplicidad_origen" placeholder="1">
+            <div class="chips-rapidos" x-show="!soloLecturaRelacionDirecta">
+              <template x-for="m in ['1','0..1','0..*','1..*']" :key="m">
+                <button type="button" class="chip-rapido" @click="relacionDirecta.multiplicidad_origen = m" x-text="m"></button>
+              </template>
+            </div>
+          </div>
+          <div class="campo-grupo">
+            <label>Multiplicidad destino</label>
+            <input type="text" :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.multiplicidad_destino" placeholder="0..*">
+            <div class="chips-rapidos" x-show="!soloLecturaRelacionDirecta">
+              <template x-for="m in ['1','0..1','0..*','1..*']" :key="m">
+                <button type="button" class="chip-rapido" @click="relacionDirecta.multiplicidad_destino = m" x-text="m"></button>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div class="rejilla-2" style="gap:10px;">
+          <div class="campo-grupo">
+            <label>Rol origen</label>
+            <input type="text" :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.rol_origen" placeholder="ej. propietario">
+          </div>
+          <div class="campo-grupo">
+            <label>Rol destino</label>
+            <input type="text" :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.rol_destino" placeholder="ej. items">
+          </div>
+        </div>
+
+        <div class="campo-grupo">
+          <label>Clase asociativa (opcional, relaciones M:N)</label>
+          <select :disabled="soloLecturaRelacionDirecta" x-model="relacionDirecta.clase_asociativa_id">
+            <option value="" :selected="!relacionDirecta.clase_asociativa_id">Ninguna</option>
+            <template x-for="c in modelo.clases" :key="c.id">
+              <option :value="c.id" :selected="relacionDirecta.clase_asociativa_id === c.id" x-text="c.nombre"></option>
+            </template>
+          </select>
+        </div>
+
+        <p class="alerta alerta--error" role="alert" x-show="errorRelacionDirecta" x-text="errorRelacionDirecta"></p>
+
+        <div class="modal-caja__acciones" style="justify-content:space-between;flex-wrap:wrap;">
+          <button type="button" class="boton boton--peligro boton--xs" x-show="!soloLecturaRelacionDirecta" @click="eliminarRelacionDirecta()">Eliminar relación</button>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <button type="button" class="boton boton--secundario" @click="cerrarRelacionDirecta()" x-text="soloLecturaRelacionDirecta ? 'Cerrar' : 'Cancelar'"></button>
+            <button type="submit" class="boton" x-show="!soloLecturaRelacionDirecta">Guardar relación</button>
+          </div>
+        </div>
+      </form>
+    </template>
+  </div>
+
+  <!-- 3. MODAL PROPIEDADES DE NOTA UML -->
+  <div x-show="notaDirectaAbierta" x-cloak class="modal-velo">
+    <template x-if="notaDirecta">
+      <form class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="titulo-nota-directa"
+            @click.outside="cerrarNotaDirecta()"
+            @submit.prevent="guardarNotaDirecta()" @keydown.ctrl.z.stop @keydown.ctrl.y.stop>
+        <div class="modal-caja__cabecera" style="justify-content:space-between;">
+          <h2 id="titulo-nota-directa">Editar nota UML</h2>
+          <button type="button" class="boton boton--fantasma boton--icono" @click="cerrarNotaDirecta()" aria-label="Cerrar">×</button>
+        </div>
+        <div class="campo-grupo">
+          <label for="texto-nota-directa">Texto de la nota</label>
+          <textarea id="texto-nota-directa" rows="5" :disabled="soloLecturaNotaDirecta" x-model="notaDirecta.texto" maxlength="1000"></textarea>
+        </div>
+        <div class="modal-caja__acciones" style="justify-content:space-between;">
+          <button type="button" class="boton boton--peligro boton--xs" x-show="!soloLecturaNotaDirecta" @click="eliminarNotaDirecta()">Eliminar nota</button>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <button type="button" class="boton boton--secundario" @click="cerrarNotaDirecta()">Cancelar</button>
+            <button type="submit" class="boton" x-show="!soloLecturaNotaDirecta">Guardar nota</button>
+          </div>
+        </div>
+      </form>
+    </template>
+  </div>
+</div>

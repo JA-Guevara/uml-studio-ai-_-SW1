@@ -1,0 +1,143 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:http/http.dart' as http;
+import 'local_store.dart';
+
+/// Servicio HTTP + sincronización automática offline-first coordinado 1:1 con Spring Boot.
+class SyncApiService {
+  static const String _urlPorDefecto = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: {{ plan.tema.url_api_base | dart_literal }},
+  );
+
+  String baseUrl;
+  String? ultimoError;
+  final OfflineStorage store;
+  final http.Client client;
+  StreamSubscription<List<ConnectivityResult>>? _subRed;
+  Future<bool>? _syncEnCurso;
+  int _versionUrl = 0;
+
+  SyncApiService({
+    String? baseUrl,
+    required this.store,
+    http.Client? client,
+  })  : baseUrl = baseUrl ?? _urlPorDefecto,
+        client = client ?? http.Client();
+
+  bool actualizarBaseUrl(String nuevaUrl) {
+    final limpia = nuevaUrl.trim();
+    final uri = Uri.tryParse(limpia);
+    if (uri == null ||
+        !['http', 'https'].contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        _syncEnCurso != null) {
+      return false;
+    }
+    baseUrl = limpia;
+    _versionUrl++;
+    return true;
+  }
+
+  String _url(String rutaApi) {
+    final base = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final limpiaBase = base.endsWith('/api') ? base.substring(0, base.length - 4) : base;
+    return '$limpiaBase$rutaApi';
+  }
+
+  void iniciarAutoSincronizacion(void Function(bool ok) alSincronizar) {
+    _subRed?.cancel();
+    _subRed = Connectivity().onConnectivityChanged.listen((resultados) async {
+      final tieneRed = resultados.any((r) => r != ConnectivityResult.none);
+      if (tieneRed) {
+        final ok = await sincronizarPendientes();
+        alSincronizar(ok);
+      }
+    });
+  }
+
+  void dispose() {
+    _subRed?.cancel();
+  }
+
+  Future<bool> sincronizarPendientes() {
+    if (_syncEnCurso != null) return _syncEnCurso!;
+    return _syncEnCurso = _sincronizarPendientes().whenComplete(() {
+      _syncEnCurso = null;
+    });
+  }
+
+  Future<bool> _sincronizarPendientes() async {
+    ultimoError = null;
+    // Procesar en FIFO: un UPDATE/DELETE no debe adelantar un CREATE rechazado.
+    for (var procesadas = 0; procesadas < 500; procesadas++) {
+      final pendientes = await store.obtenerColaPendiente();
+      if (pendientes.isEmpty) return true;
+      final op = pendientes.first;
+      try {
+      final res = await client
+          .post(
+            Uri.parse(_url('/api/sync')),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'operaciones': [op.toJson()]}),
+          )
+          .timeout(const Duration(seconds: 6));
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          ultimoError = 'El backend respondió HTTP ${res.statusCode}; operación conservada.';
+          return false;
+        }
+        final cuerpo = jsonDecode(res.body);
+        if (cuerpo is! Map || cuerpo['resultados'] is! List) {
+          ultimoError = 'Respuesta de sincronización inválida; operación conservada.';
+          return false;
+        }
+        final esperado = op.operacion == 'DELETE' ? 'ELIMINADO' : 'SINCRONIZADO';
+        final confirmado = (cuerpo['resultados'] as List).any((r) =>
+            r is Map && r['queueId'] == op.queueId && r['syncId'] == op.syncId &&
+            r['entidad'] == op.entidad && r['estado'] == esperado);
+        if (!confirmado) {
+          ultimoError = 'El servidor no confirmó ${op.operacion} de ${op.entidad} (cola #${op.queueId}). Revisa los datos pendientes.';
+          return false;
+        }
+        await store.marcarSincronizados({op.queueId});
+      } catch (_) {
+        ultimoError = 'No se pudo conectar al backend o interpretar su confirmación.';
+        return false;
+      }
+    }
+    final completo = (await store.obtenerColaPendiente()).isEmpty;
+    if (!completo) ultimoError = 'Quedan operaciones en cola; sincroniza nuevamente.';
+    return completo;
+  }
+
+  Future<bool> refrescarEntidad(String entidad, String rutaApi) async {
+    final version = _versionUrl;
+    try {
+      final res = await client
+          .get(Uri.parse(_url(rutaApi)))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200 && version == _versionUrl) {
+        final datos = jsonDecode(res.body);
+        if (datos is List) {
+          // No borrar la caché si el servidor devolvió una lista parcial o malformada.
+          final ids = <String>{};
+          final completo = datos.every((r) => r is Map<String, dynamic> &&
+              r['syncId'] is String && (r['syncId'] as String).isNotEmpty && ids.add(r['syncId'] as String));
+          if (!completo) return false;
+          await store.reemplazarRemoto(
+            entidad,
+            datos.whereType<Map<String, dynamic>>().toList(),
+          );
+          return true;
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+    return false;
+  }
+}

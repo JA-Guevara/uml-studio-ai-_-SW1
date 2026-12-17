@@ -1,0 +1,404 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Acceso, equipo y QR · {{ diagrama.titulo }}{% endblock %}
+
+{% block app_contenido %}
+<div x-data="{
+       tab: '{{ tab_inicial|default:'equipo'|escapejs }}',
+       rolInv: 'editor',
+       loteInv: [],
+       correoLote: '',
+       rolLote: 'editor',
+       errLote: '',
+       modoLote: false,
+       tipoEnlace: 'unirse_colaboracion',
+       rolEnlace: 'editor',
+       diasEnlace: 14,
+       maxUsos: '',
+       agregarAlLote() {
+         this.errLote = '';
+         const c = this.correoLote.trim().toLowerCase();
+         if (!c || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) {
+           this.errLote = 'Escribe un correo válido.';
+           return;
+         }
+         if (this.loteInv.some(x => x.correo === c)) {
+           this.errLote = 'Ese correo ya fue agregado.';
+           return;
+         }
+         this.loteInv.push({ correo: c, rol: this.rolLote });
+         this.correoLote = '';
+       }
+     }">
+  <div class="cabecera-pagina">
+    <div>
+      <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:4px;">
+        <a href="{% url 'diagramas:lista' %}">Mis proyectos</a> /
+        <a href="{% url 'diagramas:lienzo' slug=diagrama.slug %}">{{ diagrama.titulo }}</a>
+      </p>
+      <h1>Gestionar acceso, roles y QR</h1>
+      <p class="cabecera-pagina__subtitulo">
+        Tu rol actual: <span class="pildora pildora--primario">{{ rol_actual|title }}</span> ·
+        Controla quién puede ver, editar, invitar o escanear el código QR de <strong>{{ diagrama.titulo }}</strong>.
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="boton boton--secundario boton--sm" href="{% url 'diagramas:lienzo' slug=diagrama.slug %}">
+        {% include 'components/icono.html' with nombre='clases' clase='icono--sm' %}
+        <span>Volver al lienzo</span>
+      </a>
+      <a class="boton boton--secundario boton--sm" href="{% url 'diagramas:versiones' diagrama_id=diagrama.id %}">
+        {% include 'components/icono.html' with nombre='version' clase='icono--sm' %}
+        <span>Versiones</span>
+      </a>
+      <a class="boton boton--secundario boton--sm" href="{% url 'bitacora:consultar' diagrama_id=diagrama.id %}">
+        {% include 'components/icono.html' with nombre='reloj' clase='icono--sm' %}
+        <span>Bitácora</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Pestañas claras -->
+  <div class="pestanas" role="tablist" aria-label="Gestión de acceso del proyecto">
+    <button type="button" class="pestana" :class="{ 'pestana--activa': tab === 'equipo' }" @click="tab = 'equipo'">
+      {% include 'components/icono.html' with nombre='equipo' clase='icono--sm' %}
+      <span>Equipo y roles ({{ miembros|length|add:1 }})</span>
+    </button>
+    {% if es_propietario %}
+    <button type="button" class="pestana" :class="{ 'pestana--activa': tab === 'qr' }" @click="tab = 'qr'">
+      {% include 'components/icono.html' with nombre='qr' clase='icono--sm' %}
+      <span>Enlaces y código QR ({{ enlaces|length }})</span>
+    </button>
+    {% endif %}
+    <button type="button" class="pestana" :class="{ 'pestana--activa': tab === 'permisos' }" @click="tab = 'permisos'">
+      {% include 'components/icono.html' with nombre='escudo' clase='icono--sm' %}
+      <span>Matriz de permisos</span>
+    </button>
+  </div>
+
+  <!-- TAB 1: EQUIPO, ROLES E INVITACIONES -->
+  <div class="rejilla-2" style="align-items:start;" x-show="tab === 'equipo'">
+    <section class="tarjeta-app">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="font-size:1.05rem;">Quiénes tienen acceso</h2>
+        <span class="pildora">{{ miembros|length|add:1 }} persona(s)</span>
+      </div>
+
+      <div style="display:grid;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid color-mix(in oklab, var(--color-primario) 40%, var(--color-borde));border-radius:10px;background:var(--color-superficie-2);">
+          <div>
+            <strong style="display:block;font-size:0.92rem;">{{ propietario.nombre }}</strong>
+            <span style="font-size:0.8rem;color:var(--color-texto-suave);">{{ propietario.correo }}</span>
+          </div>
+          <span class="pildora pildora--primario">Propietario</span>
+        </div>
+
+        {% for m in miembros %}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--color-borde);border-radius:10px;flex-wrap:wrap;">
+          <div>
+            <strong style="display:block;font-size:0.92rem;">{{ m.usuario.nombre }}</strong>
+            <span style="font-size:0.8rem;color:var(--color-texto-suave);">{{ m.usuario.correo }}</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            {% if es_propietario %}
+            <form method="post" action="{% url 'colaboracion:cambiar_rol' diagrama_id=diagrama.id colaborador_id=m.id %}" style="display:flex;gap:6px;align-items:center;">
+              {% csrf_token %}
+              <select name="rol" aria-label="Rol de {{ m.usuario.nombre }}" onchange="this.form.submit()"
+                      style="padding:6px 10px;border-radius:8px;border:1.5px solid var(--color-borde-fuerte);background:var(--color-superficie-2);color:var(--color-texto);font-size:0.82rem;font-weight:600;cursor:pointer;">
+                <option value="editor" {% if m.rol == 'editor' %}selected{% endif %}>Editor · Modela y usa IA</option>
+                <option value="lector" {% if m.rol == 'lector' %}selected{% endif %}>Lector · Solo lectura</option>
+              </select>
+              <noscript><button type="submit" class="boton boton--secundario boton--xs">Guardar</button></noscript>
+            </form>
+            <form method="post" action="{% url 'colaboracion:retirar_colaborador' diagrama_id=diagrama.id colaborador_id=m.id %}"
+                  data-confirmar="¿Retirar a {{ m.usuario.nombre }} de este proyecto? Perderá el acceso incluso si tiene el lienzo abierto."
+                  data-confirmar-titulo="Retirar colaborador"
+                  data-confirmar-boton="Sí, retirar"
+                  data-confirmar-peligro="1">
+              {% csrf_token %}
+              <button type="submit" class="boton boton--peligro boton--xs">Retirar</button>
+            </form>
+            {% else %}
+            <span class="pildora {% if m.rol == 'editor' %}pildora--exito{% else %}pildora--info{% endif %}">{{ m.rol|title }}</span>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <div class="estado-vacio" style="padding:22px 14px;">
+          <strong>Proyecto sin colaboradores aún</strong>
+          <p style="font-size:0.84rem;">Invita a tu equipo por correo o genera un enlace con QR en la pestaña contigua.</p>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div style="display:grid;gap:16px;">
+      {% if es_propietario %}
+      <section class="tarjeta-app">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+          <h2 style="font-size:1.05rem;">Invitar integrante por correo</h2>
+          <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': modoLote }"
+                  @click="modoLote = !modoLote" x-text="modoLote ? 'Modo individual' : '+ Invitar varios'"></button>
+        </div>
+
+        <!-- Modo individual profesional con tarjetas de rol -->
+        <form method="post" x-show="!modoLote">
+          {% csrf_token %}
+          {% include 'components/errores_formulario.html' with form=form %}
+          <div class="campo-grupo">
+            <label for="{{ form.correo.id_for_label }}">{{ form.correo.label }}</label>
+            {{ form.correo }}
+          </div>
+          <div class="campo-grupo">
+            <label>Rol y permisos</label>
+            <input type="hidden" name="rol" :value="rolInv">
+            <div class="rejilla-2" style="gap:8px;">
+              <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': rolInv === 'editor' }" @click="rolInv = 'editor'">
+                <strong>Editor <span class="pildora pildora--exito">Modela</span></strong>
+                <small>Edita clases/relaciones, usa IA, importa XMI y guarda versiones.</small>
+              </button>
+              <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': rolInv === 'lector' }" @click="rolInv = 'lector'">
+                <strong>Lector <span class="pildora pildora--info">Consulta</span></strong>
+                <small>Ve el diagrama en vivo, valida QA y descarga código/XMI sin modificar.</small>
+              </button>
+            </div>
+          </div>
+          <div class="campo-grupo">
+            <label for="{{ form.mensaje.id_for_label }}">{{ form.mensaje.label }}</label>
+            {{ form.mensaje }}
+          </div>
+          <button type="submit" class="boton">Enviar invitación</button>
+        </form>
+
+        <!-- Modo invitación múltiple en lote -->
+        <form method="post" x-show="modoLote" x-cloak
+              @submit="if (correoLote.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLote.trim())) agregarAlLote()">
+          {% csrf_token %}
+          <input type="hidden" name="invitados_lote_json" :value="JSON.stringify(loteInv)">
+          <div style="display:grid;grid-template-columns:1fr 125px auto;gap:8px;align-items:center;margin-bottom:8px;">
+            <input type="email" x-model="correoLote" placeholder="correo@uagrm.edu.bo" @keydown.enter.prevent="agregarAlLote()"
+                   style="padding:9px 11px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.88rem;">
+            <select x-model="rolLote" style="padding:9px 8px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.85rem;">
+              <option value="editor">Editor</option>
+              <option value="lector">Lector</option>
+            </select>
+            <button type="button" class="boton boton--secundario boton--sm" @click="agregarAlLote()">+ Añadir</button>
+          </div>
+          <p x-show="errLote" x-text="errLote" style="color:var(--color-error);font-size:0.8rem;margin-bottom:8px;"></p>
+
+          <div x-show="loteInv.length > 0" style="display:grid;gap:6px;margin-bottom:12px;">
+            <template x-for="(item, idx) in loteInv" :key="item.correo">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-superficie-2);">
+                <span style="font-size:0.84rem;" x-text="item.correo"></span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="pildora" x-text="item.rol"></span>
+                  <button type="button" class="boton boton--fantasma boton--xs" @click="loteInv.splice(idx, 1)" style="color:var(--color-error);">×</button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <button type="submit" class="boton" :disabled="loteInv.length === 0 && !correoLote.trim()">
+            Enviar <span x-text="loteInv.length || 1"></span> invitación(es)
+          </button>
+        </form>
+      </section>
+      {% else %}
+      <section class="tarjeta-app">
+        <div class="alerta alerta--info" style="font-size:0.86rem;">
+          Solo el <strong>Propietario</strong> puede invitar integrantes, cambiar roles o generar enlaces QR.
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="tarjeta-app">
+        <h2 style="font-size:1.05rem;margin-bottom:12px;">Invitaciones pendientes ({{ invitaciones|length }})</h2>
+        {% if invitaciones %}
+        <div style="display:grid;gap:8px;">
+          {% for inv in invitaciones %}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-borde);border-radius:10px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:0.88rem;display:block;">{{ inv.correo_destino }}</strong>
+              <span style="font-size:0.78rem;color:var(--color-texto-suave);">
+                Rol: <strong>{{ inv.rol|title }}</strong> · Vence {{ inv.expira_en|date:"d/m/Y H:i" }}
+              </span>
+            </div>
+            {% if es_propietario %}
+            <form method="post" action="{% url 'colaboracion:revocar_invitacion' diagrama_id=diagrama.id invitacion_id=inv.id %}">
+              {% csrf_token %}
+              <button type="submit" class="boton boton--secundario boton--xs">Revocar</button>
+            </form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="font-size:0.86rem;color:var(--color-texto-suave);">No hay invitaciones pendientes.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 2: ENLACES COMPARTIDOS Y CÓDIGO QR DEL PROYECTO (DINÁMICO) -->
+  {% if es_propietario %}
+  <div class="rejilla-2" style="align-items:start;" x-show="tab === 'qr'" x-cloak>
+    <section class="tarjeta-app">
+      <h2 style="font-size:1.05rem;margin-bottom:12px;">Generar enlace compartido + QR</h2>
+      <form method="post" action="{% url 'colaboracion:compartir' diagrama_id=diagrama.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="volver_a" value="equipo">
+        <input type="hidden" name="tipo" :value="tipoEnlace">
+        <input type="hidden" name="rol_otorgado" :value="tipoEnlace === 'unirse_colaboracion' ? rolEnlace : 'lector'">
+
+        <div class="campo-grupo">
+          <label>Modalidad del acceso</label>
+          <div class="rejilla-2" style="gap:8px;">
+            <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': tipoEnlace === 'unirse_colaboracion' }"
+                    @click="tipoEnlace = 'unirse_colaboracion'">
+              <strong>Unirse al equipo <span class="pildora pildora--primario">QR</span></strong>
+              <small>Requiere cuenta; otorga rol Editor o Lector al instante.</small>
+            </button>
+            <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': tipoEnlace === 'solo_lectura' }"
+                    @click="tipoEnlace = 'solo_lectura'">
+              <strong>Solo lectura pública</strong>
+              <small>Cualquiera con el enlace o QR ve el diagrama sin iniciar sesión.</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="campo-grupo" x-show="tipoEnlace === 'unirse_colaboracion'">
+          <label>Rol al unirse mediante este QR</label>
+          <div class="rejilla-2" style="gap:8px;">
+            <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': rolEnlace === 'editor' }" @click="rolEnlace = 'editor'">
+              <strong>Editor</strong>
+              <small>Puede modelar, usar IA y guardar versiones.</small>
+            </button>
+            <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': rolEnlace === 'lector' }" @click="rolEnlace = 'lector'">
+              <strong>Lector</strong>
+              <small>Solo visualización, QA y descarga.</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="campo-grupo">
+          <label for="id_etiqueta_qr">Etiqueta o propósito (opcional)</label>
+          <input id="id_etiqueta_qr" type="text" name="etiqueta" maxlength="120" placeholder="Ej. Defensa 2.º parcial · Equipo grupo 4">
+        </div>
+
+        <div class="rejilla-2">
+          <div class="campo-grupo">
+            <label for="id_dias_qr">Vigencia (días)</label>
+            <input id="id_dias_qr" type="number" name="dias_vigencia" min="1" max="365" x-model.number="diasEnlace" required>
+            <div class="chips-rapidos">
+              <template x-for="d in [1, 7, 14, 30]" :key="d">
+                <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': diasEnlace === d }"
+                        @click="diasEnlace = d" x-text="d + 'd'"></button>
+              </template>
+            </div>
+          </div>
+          <div class="campo-grupo">
+            <label for="id_usos_qr">Límite de usos</label>
+            <input id="id_usos_qr" type="number" name="max_usos" min="1" max="500" x-model="maxUsos" placeholder="Ilimitado">
+            <div class="chips-rapidos">
+              <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': !maxUsos }" @click="maxUsos = ''">Ilimitado</button>
+              <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': String(maxUsos) === '5' }" @click="maxUsos = 5">5</button>
+              <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': String(maxUsos) === '20' }" @click="maxUsos = 20">20</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:10px 12px;border-radius:var(--radio-sm);background:var(--color-superficie-2);border:1px solid var(--color-borde);font-size:0.82rem;color:var(--color-texto-suave);margin-bottom:14px;">
+          Resumen: <strong style="color:var(--color-texto);" x-text="tipoEnlace === 'solo_lectura' ? 'Vista pública de solo lectura' : ('Unión al equipo como ' + rolEnlace.toUpperCase())"></strong>
+          · válido por <strong style="color:var(--color-texto);" x-text="diasEnlace + ' día(s)'"></strong>
+          · <span x-text="maxUsos ? ('máx. ' + maxUsos + ' usos') : 'usos ilimitados'"></span>.
+        </div>
+
+        <button type="submit" class="boton">
+          {% include 'components/icono.html' with nombre='qr' clase='icono--sm' %}
+          <span>Generar enlace y código QR</span>
+        </button>
+      </form>
+    </section>
+
+    <section class="tarjeta-app">
+      <h2 style="font-size:1.05rem;margin-bottom:12px;">Enlaces y QR activos ({{ enlaces|length }})</h2>
+      {% if enlaces %}
+      <div style="display:grid;gap:14px;">
+        {% for item in enlaces %}
+        <article style="padding:14px;border:1px solid var(--color-borde);border-radius:12px;background:var(--color-superficie-2);display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+          <div style="flex:1;min-width:210px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+              <span class="pildora {% if item.vigente %}pildora--exito{% else %}pildora--error{% endif %}">
+                {% if item.vigente %}Activo{% elif not item.enlace.activo %}Revocado{% elif item.expirado %}Expirado{% else %}Agotado{% endif %}
+              </span>
+              <span class="pildora pildora--info">
+                {% if item.enlace.tipo == 'solo_lectura' %}Solo lectura pública{% else %}Unirse como {{ item.enlace.rol_otorgado|title }}{% endif %}
+              </span>
+            </div>
+            <strong style="display:block;font-size:0.92rem;">{{ item.enlace.etiqueta|default:"Enlace compartido" }}</strong>
+            <code style="display:block;font-size:0.78rem;margin:6px 0;word-break:break-all;color:var(--color-primario-hover);">{{ item.url }}</code>
+            <p style="font-size:0.78rem;color:var(--color-texto-suave);">
+              Usos: {{ item.enlace.usos_actuales }}{% if item.enlace.max_usos %} / {{ item.enlace.max_usos }}{% endif %}
+              {% if item.enlace.expira_en %} · Vence {{ item.enlace.expira_en|date:"d/m/Y H:i" }}{% endif %}
+            </p>
+            {% if item.vigente %}
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              <a class="boton boton--secundario boton--xs" href="{{ item.url }}" target="_blank" rel="noopener">Abrir</a>
+              <button type="button" class="boton boton--secundario boton--xs"
+                      onclick="navigator.clipboard.writeText('{{ item.url|escapejs }}'); window.mostrarToast('success', 'Enlace copiado al portapapeles.');">
+                Copiar enlace
+              </button>
+              <form method="post" action="{% url 'colaboracion:revocar_enlace' diagrama_id=diagrama.id enlace_id=item.enlace.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="volver_a" value="equipo">
+                <button type="submit" class="boton boton--peligro boton--xs">Revocar</button>
+              </form>
+            </div>
+            {% endif %}
+          </div>
+          {% if item.qr_svg %}
+          <div style="background:#ffffff;padding:8px;border-radius:10px;border:1px solid var(--color-borde);width:120px;flex-shrink:0;" aria-label="Código QR del enlace">
+            {{ item.qr_svg|safe }}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="estado-vacio" style="padding:26px 14px;">
+        <strong>Sin enlaces compartidos todavía</strong>
+        <p style="font-size:0.86rem;">Crea un enlace con QR desde el formulario para que cualquier integrante escanee y entre con el rol que decidas.</p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+
+  <!-- TAB 3: MATRIZ OFICIAL DE ROLES Y PERMISOS (FUENTE ÚNICA DE VERDAD) -->
+  <section class="tarjeta-app" x-show="tab === 'permisos'" x-cloak>
+    <h2 style="font-size:1.05rem;margin-bottom:6px;">Control de acceso basado en roles (RBAC por proyecto)</h2>
+    <p style="font-size:0.86rem;color:var(--color-texto-suave);margin-bottom:14px;">
+      Todos los permisos se validan en el servidor tanto en peticiones HTTP como en WebSockets en tiempo real (si cambias el rol de un usuario conectado, se aplica de inmediato).
+    </p>
+    <div class="tabla-envoltura">
+      <table class="matriz-permisos">
+        <thead>
+          <tr>
+            <th>Capacidad del sistema</th>
+            {% for r in matriz_permisos %}
+            <th>{{ r.etiqueta }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Ver lienzo en vivo, validar QA y consultar bitácora</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.ver_y_exportar %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.ver_y_exportar %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+          <tr><td>Editar clases/relaciones, adquirir bloqueos y usar IA / Voz / Foto</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.modelar_y_ia %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.modelar_y_ia %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+          <tr><td>Guardar instantáneas y restaurar versiones UML</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.versiones %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.versiones %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+          <tr><td>Exportar XMI/PNG/SVG y descargar código Spring Boot + Flutter</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.generar_codigo %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.generar_codigo %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+          <tr><td>Invitar colaboradores, cambiar roles, generar y revocar QR</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.gestionar_acceso_qr %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.gestionar_acceso_qr %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+          <tr><td>Marcar plantilla o eliminar el proyecto</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.eliminar_proyecto %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.eliminar_proyecto %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

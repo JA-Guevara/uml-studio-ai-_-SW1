@@ -1,0 +1,84 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Importar XMI · Enterprise Architect{% endblock %}
+
+{% block app_contenido %}
+<div class="cabecera-pagina">
+  <div>
+    <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:4px;">
+      <a href="{% url 'diagramas:lista' %}">← Volver a Mis diagramas</a>
+    </p>
+    <h1>Importar desde Enterprise Architect (XMI 1.1)</h1>
+    <p class="cabecera-pagina__subtitulo">
+      Preserva clases, interfaces, abstractas, enumeraciones, visibilidad, parámetros, reglas de negocio, las 7 relaciones UML 2.5, clases asociativas y posiciones del lienzo.
+    </p>
+  </div>
+</div>
+
+<div class="rejilla-2" style="align-items:start;">
+  <section class="tarjeta-app" x-data="{ archivoNombre: '', destino: '{{ destino_preseleccionado|default:''|escapejs }}', modo: 'fusionar', enviando: false }">
+    <h2 style="font-size:1.05rem;margin-bottom:14px;">Subir archivo .xmi o .xml</h2>
+    <form method="post" enctype="multipart/form-data" @submit="enviando = true">
+      {% csrf_token %}
+      {% include 'components/errores_formulario.html' with form=form %}
+      <div class="campo-grupo">
+        <label for="{{ form.archivo.id_for_label }}">{{ form.archivo.label }}</label>
+        <div class="zona-archivo">
+          <input id="{{ form.archivo.id_for_label }}" type="file" name="archivo" accept=".xmi,.xml" required
+                 @change="archivoNombre = ($event.target.files[0] ? $event.target.files[0].name : '')">
+          {% include 'components/icono.html' with nombre='subir' clase='icono--lg' %}
+          <strong x-text="archivoNombre || 'Haz clic o arrastra tu archivo .xmi / .xml'"></strong>
+          <small class="campo-ayuda">{{ form.archivo.help_text }}</small>
+        </div>
+      </div>
+
+      {% if diagramas_editables %}
+      <div class="campo-grupo">
+        <label for="id_diagrama_destino_sel">Destino de importación</label>
+        <select id="id_diagrama_destino_sel" name="diagrama_destino" x-model="destino">
+          <option value="">Crear un proyecto nuevo</option>
+          {% for d in diagramas_editables %}
+          <option value="{{ d.id }}">Aplicar sobre «{{ d.titulo }}» ({{ d.total_clases }} clases)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo-grupo" x-show="destino" x-cloak>
+        <label>Cómo aplicar sobre el proyecto existente</label>
+        <input type="hidden" name="modo_destino" :value="modo">
+        <div class="rejilla-2" style="gap:8px;">
+          <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': modo === 'fusionar' }" @click="modo = 'fusionar'">
+            <strong>Fusionar <span class="pildora pildora--exito">Seguro</span></strong>
+            <small>Conserva tus clases actuales y agrega solo las nuevas sin duplicar.</small>
+          </button>
+          <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': modo === 'reemplazar' }" @click="modo = 'reemplazar'">
+            <strong>Reemplazar <span class="pildora pildora--aviso">Total</span></strong>
+            <small>Sustituye el contenido del lienzo por el modelo del archivo XMI.</small>
+          </button>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="campo-grupo" x-show="!destino">
+        <label for="{{ form.titulo.id_for_label }}">{{ form.titulo.label }}</label>
+        {{ form.titulo }}
+      </div>
+
+      <button type="submit" class="boton" :disabled="enviando">
+        <span x-show="enviando" class="spinner" x-cloak></span>
+        <span x-text="enviando ? 'Importando XMI…' : (destino ? (modo === 'fusionar' ? 'Fusionar en proyecto' : 'Reemplazar proyecto') : 'Importar y crear proyecto')">Importar modelo XMI</span>
+      </button>
+    </form>
+  </section>
+
+  <section class="tarjeta-app">
+    <h2 style="font-size:1.05rem;margin-bottom:10px;">Compatibilidad sin pérdida (ida y vuelta)</h2>
+    <ul style="padding-left:18px;font-size:0.88rem;color:var(--color-texto-suave);display:grid;gap:8px;">
+      <li><strong>Clases y clasificadores:</strong> Clases concretas, interfaces, abstractas (<code>isAbstract</code>), enumeraciones y estereotipos.</li>
+      <li><strong>Miembros:</strong> Visibilidad (<code>+ - # ~</code>), <code>static</code>, clave primaria, parámetros y especificaciones de reglas de negocio.</li>
+      <li><strong>Relaciones UML 2.5:</strong> Asociación, dirigida, agregación (<code>shared</code>), composición (<code>composite</code>), herencia (<code>Generalization</code>), realización (<code>Realisation</code>), dependencia y <strong>clase asociativa</strong> (<code>associationclass</code>).</li>
+      <li><strong>Geometría:</strong> Restaura coordenadas <code>Left/Top/Right/Bottom</code> de <code>UML:DiagramElement</code>.</li>
+      <li><strong>Seguridad XML:</strong> Análisis seguro con <code>lxml</code> sin resolución de entidades externas (XXE deshabilitado).</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

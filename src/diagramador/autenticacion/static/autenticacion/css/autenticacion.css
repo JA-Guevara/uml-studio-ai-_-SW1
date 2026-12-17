@@ -76,28 +76,28 @@
 }
 
 .acceso__mini .uml .caja {
-  fill: #151b3a;
-  stroke: #3a4374;
+  fill: #0c1913;
+  stroke: #244838;
 }
 
 .acceso__mini .uml .cabecera {
-  fill: #222b5c;
+  fill: #132d21;
 }
 
 .acceso__mini .uml text {
-  fill: #e8ebfa;
+  fill: #ecfdf5;
 }
 
 .acceso__mini .uml .mult {
-  fill: #9aa3c7;
+  fill: #8fb3a2;
 }
 
 .acceso__mini .uml .rel {
-  stroke: #9aa3c7;
+  stroke: #34d399;
 }
 
 .acceso__mini .uml .rombo {
-  fill: #9aa3c7;
+  fill: #34d399;
 }
 
 .acceso__lado {

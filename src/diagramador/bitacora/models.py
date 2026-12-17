@@ -1,1 +1,3 @@
-"""Importar aquí los modelos ORM de infrastructure.persistence.models cuando existan."""
+from diagramador.bitacora.infrastructure.models import EventoBitacora
+
+__all__ = ["EventoBitacora"]

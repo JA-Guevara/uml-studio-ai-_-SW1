@@ -1,0 +1,201 @@
+package {{ plan.opciones.paquete_java }}.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import {{ plan.opciones.paquete_java }}.dto.{{ entidad.nombre }}Dto;
+import {{ plan.opciones.paquete_java }}.model.{{ entidad.nombre }};
+{% for en in entidad.enums_reglas %}import {{ plan.opciones.paquete_java }}.model.{{ en }};
+{% endfor %}import {{ plan.opciones.paquete_java }}.repository.{{ entidad.nombre }}Repository;
+{% for repo_cls in entidad.repositorios_fk %}import {{ plan.opciones.paquete_java }}.repository.{{ repo_cls }}Repository;
+{% endfor %}
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class {{ entidad.nombre }}Service {
+
+    private final {{ entidad.nombre }}Repository repository;
+    private final Validator validator;
+{% for repo_cls in entidad.repositorios_fk %}
+    private final {{ repo_cls }}Repository {{ repo_cls[0]|lower }}{{ repo_cls[1:] }}Repository;
+{% endfor %}
+
+    public {{ entidad.nombre }}Service(
+        {{ entidad.nombre }}Repository repository, Validator validator{% for repo_cls in entidad.repositorios_fk %},
+        {{ repo_cls }}Repository {{ repo_cls[0]|lower }}{{ repo_cls[1:] }}Repository{% endfor %}
+    ) {
+        this.repository = repository;
+        this.validator = validator;
+{% for repo_cls in entidad.repositorios_fk %}
+        this.{{ repo_cls[0]|lower }}{{ repo_cls[1:] }}Repository = {{ repo_cls[0]|lower }}{{ repo_cls[1:] }}Repository;
+{% endfor %}
+    }
+
+    @Transactional(readOnly = true)
+    public List<{{ entidad.nombre }}Dto> listar() {
+        return repository.findByDeletedFalse().stream().map(this::aDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<{{ entidad.nombre }}Dto> listarModificadosDesde(Instant since) {
+        return repository.findByUpdatedAtAfter(since).stream().map(this::aDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public {{ entidad.nombre }}Dto obtenerPorId({{ entidad.tipo_pk_java }} id) {
+        {{ entidad.nombre }} entidad = repository.findById(id)
+            .filter(e -> !e.isDeleted())
+            .orElseThrow(() -> new EntityNotFoundException("{{ entidad.nombre }} no encontrado: " + id));
+        return aDto(entidad);
+    }
+
+    public {{ entidad.nombre }}Dto crear({{ entidad.nombre }}Dto dto) {
+        {{ entidad.nombre }} entidad = new {{ entidad.nombre }}();
+        aplicarDto(dto, entidad);
+        if (dto.getSyncId() != null && !dto.getSyncId().isBlank()) {
+            entidad.setSyncId(dto.getSyncId());
+        } else {
+            entidad.setSyncId(UUID.randomUUID().toString());
+        }
+        return aDto(repository.save(entidad));
+    }
+
+    public {{ entidad.nombre }}Dto actualizar({{ entidad.tipo_pk_java }} id, {{ entidad.nombre }}Dto dto) {
+        {{ entidad.nombre }} entidad = repository.findById(id)
+            .filter(e -> !e.isDeleted())
+            .orElseThrow(() -> new EntityNotFoundException("{{ entidad.nombre }} no encontrado: " + id));
+        aplicarDto(dto, entidad);
+        return aDto(repository.save(entidad));
+    }
+
+    public void eliminar({{ entidad.tipo_pk_java }} id) {
+        {{ entidad.nombre }} entidad = repository.findById(id)
+            .orElseThrow(() -> new EntityNotFoundException("{{ entidad.nombre }} no encontrado: " + id));
+        entidad.setDeleted(true);
+        repository.save(entidad);
+    }
+
+    /**
+     * Upsert transaccional real para sincronización offline-first desde Flutter (`POST /api/sync`).
+     */
+    public {{ entidad.nombre }}Dto sincronizarUpsert(String syncId, String operacion, Map<String, Object> payload, ObjectMapper mapper) {
+        Optional<{{ entidad.nombre }}> existente = repository.findBySyncId(syncId);
+        // Repetir CREATE tras perder la respuesta no crea otro registro ni revierte cambios.
+        if ("CREATE".equals(operacion) && existente.isPresent()) {
+            return aDto(existente.get());
+        }
+        if ("UPDATE".equals(operacion) && (existente.isEmpty() || existente.get().isDeleted())) {
+            throw new EntityNotFoundException("Registro sincronizado no encontrado");
+        }
+        {{ entidad.nombre }}Dto dto = mapper.convertValue(payload, {{ entidad.nombre }}Dto.class);
+        dto.setSyncId(syncId);
+        var errores = validator.validate(dto);
+        if (!errores.isEmpty()) throw new ConstraintViolationException(errores);
+        if (existente.isPresent()) {
+            {{ entidad.nombre }} entidad = existente.get();
+            aplicarDto(dto, entidad);
+            return aDto(repository.saveAndFlush(entidad));
+        }
+        {{ entidad.nombre }} entidad = new {{ entidad.nombre }}();
+        aplicarDto(dto, entidad);
+        entidad.setSyncId(syncId);
+        return aDto(repository.saveAndFlush(entidad));
+    }
+
+    public boolean sincronizarEliminar(String syncId) {
+        Optional<{{ entidad.nombre }}> existente = repository.findBySyncId(syncId);
+        if (existente.isEmpty()) {
+            return false;
+        }
+        {{ entidad.nombre }} entidad = existente.get();
+        entidad.setDeleted(true);
+        repository.save(entidad);
+        return true;
+    }
+{% for m in entidad.metodos %}{% if m.descripcion_funcional %}
+
+    /**
+     * Regla de negocio UML: {{ m.descripcion_funcional }}
+     */
+    public Map<String, Object> ejecutar{{ m.nombre[0]|upper }}{{ m.nombre[1:] }}({{ entidad.tipo_pk_java }} id, Map<String, Object> entrada) {
+        {{ entidad.nombre }} entidad = repository.findById(id)
+            .filter(e -> !e.isDeleted())
+            .orElseThrow(() -> new EntityNotFoundException("{{ entidad.nombre }} no encontrado: " + id));
+{% for stmt in m.reglas_java %}
+        {{ stmt }}
+{% endfor %}
+        repository.save(entidad);
+        return Map.of(
+            "ok", true,
+            "entidad", "{{ entidad.nombre }}",
+            "id", String.valueOf(id),
+            "operacion", "{{ m.nombre }}",
+            "descripcion", "{{ m.descripcion_funcional | replace('"', '\\"') }}",
+            "registro", aDto(entidad)
+        );
+    }
+{% endif %}{% endfor %}
+
+    private void aplicarDto({{ entidad.nombre }}Dto dto, {{ entidad.nombre }} entidad) {
+{% for atr in entidad.campos_requeridos_dto %}
+        entidad.set{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}(dto.get{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}());
+{% endfor %}
+{% for rel in entidad.relaciones %}
+{% if rel.cardinalidad in ['ManyToOne', 'OneToOne'] %}
+        if (dto.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Id() != null) {
+            entidad.set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}(
+                {% if rel.clase_destino == entidad.nombre %}repository{% else %}{{ rel.clase_destino[0]|lower }}{{ rel.clase_destino[1:] }}Repository{% endif %}.findById(dto.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Id())
+                    .orElseThrow(() -> new EntityNotFoundException("{{ rel.clase_destino }} no encontrado"))
+            );
+        } else {
+            entidad.set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}(null);
+        }
+{% elif rel.cardinalidad == 'ManyToMany' %}
+        var ids{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }} = dto.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Ids().stream().distinct().toList();
+        var encontrados{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }} = {% if rel.clase_destino == entidad.nombre %}repository{% else %}{{ rel.clase_destino[0]|lower }}{{ rel.clase_destino[1:] }}Repository{% endif %}.findAllById(ids{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }});
+        if (encontrados{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}.size() != ids{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}.size()) {
+            throw new EntityNotFoundException("Uno o más identificadores de {{ rel.clase_destino }} no existen");
+        }
+        entidad.set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}(new ArrayList<>(encontrados{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}));
+{% endif %}
+{% endfor %}
+    }
+
+    private {{ entidad.nombre }}Dto aDto({{ entidad.nombre }} entidad) {
+        {{ entidad.nombre }}Dto dto = new {{ entidad.nombre }}Dto();
+        dto.set{{ entidad.nombre_pk[0]|upper }}{{ entidad.nombre_pk[1:] }}(entidad.get{{ entidad.nombre_pk[0]|upper }}{{ entidad.nombre_pk[1:] }}());
+        dto.setSyncId(entidad.getSyncId());
+        dto.setUpdatedAt(entidad.getUpdatedAt());
+        dto.setDeleted(entidad.isDeleted());
+{% for atr in entidad.campos_requeridos_dto %}
+        dto.set{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}(entidad.get{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}());
+{% endfor %}
+{% for rel in entidad.relaciones %}
+{% if rel.cardinalidad in ['ManyToOne', 'OneToOne'] %}
+        if (entidad.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}() != null) {
+            dto.set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Id(
+                entidad.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}().get{{ rel.nombre_pk_destino[0]|upper }}{{ rel.nombre_pk_destino[1:] }}()
+            );
+        }
+{% elif rel.cardinalidad == 'ManyToMany' %}
+        if (entidad.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}() != null) {
+            dto.set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Ids(
+                entidad.get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}().stream()
+                    .map(item -> item.get{{ rel.nombre_pk_destino[0]|upper }}{{ rel.nombre_pk_destino[1:] }}())
+                    .toList()
+            );
+        }
+{% endif %}
+{% endfor %}
+        return dto;
+    }
+}

@@ -1,0 +1,23 @@
+server:
+  port: ${PORT:{{ plan.opciones.puerto_servidor }}}
+
+spring:
+  application:
+    name: {{ plan.opciones.nombre_artefacto }}
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:{{ plan.slug | replace('-', '_') }};DB_CLOSE_DELAY=-1}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    defer-datasource-initialization: true
+    show-sql: false
+  sql:
+    init:
+      # H2 de demostración recibe semillas; una base persistente no se resembra al reiniciar.
+      mode: ${SPRING_SQL_INIT_MODE:embedded}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

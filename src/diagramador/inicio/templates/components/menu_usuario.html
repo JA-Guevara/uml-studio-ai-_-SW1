@@ -10,13 +10,13 @@
       <strong>{{ user.nombre }}</strong>
       <span>{{ user.correo }}</span>
     </div>
-    <a class="menu-usuario__item" role="menuitem" href="#" aria-disabled="true">
-      {% include 'components/icono.html' with nombre='usuario' clase='icono--sm' %}
-      <span>Mi perfil</span><span class="pronto">Pronto</span>
-    </a>
-    <a class="menu-usuario__item" role="menuitem" href="#" aria-disabled="true">
+    <a class="menu-usuario__item" role="menuitem" href="{% url 'diagramas:lista' %}">
       {% include 'components/icono.html' with nombre='diagrama' clase='icono--sm' %}
-      <span>Mis diagramas</span><span class="pronto">Pronto</span>
+      <span>Mis diagramas</span>
+    </a>
+    <a class="menu-usuario__item" role="menuitem" href="{% url 'colaboracion:mis_invitaciones' %}">
+      {% include 'components/icono.html' with nombre='campana' clase='icono--sm' %}
+      <span>Invitaciones y avisos</span>
     </a>
     <button class="menu-usuario__item" role="menuitem" type="button" @click="temaSiguiente()">
       {% include 'components/icono.html' with nombre='sol' clase='icono--sm' %}

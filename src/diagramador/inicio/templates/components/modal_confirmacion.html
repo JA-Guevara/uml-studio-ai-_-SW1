@@ -1,0 +1,25 @@
+{% load static %}
+<div class="modal-velo"
+     x-data="modalConfirmacion()"
+     x-show="abierto"
+     x-cloak
+     @keydown.escape.window="cancelar()"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-confirmacion-titulo">
+  <div class="modal-caja" @click.outside="cancelar()">
+    <div class="modal-caja__cabecera">
+      <div class="modal-caja__icono" :class="peligroso ? 'modal-caja__icono--peligro' : ''">
+        {% include 'components/icono.html' with nombre='alerta' clase='' %}
+      </div>
+      <div>
+        <h2 id="modal-confirmacion-titulo" x-text="titulo">Confirmar acción</h2>
+        <p x-text="descripcion"></p>
+      </div>
+    </div>
+    <div class="modal-caja__acciones">
+      <button type="button" class="boton boton--secundario" @click="cancelar()" x-ref="btnCancelar">Cancelar</button>
+      <button type="button" class="boton" :class="peligroso ? 'boton--peligro' : ''" @click="confirmar()" x-text="etiquetaConfirmar">Confirmar</button>
+    </div>
+  </div>
+</div>

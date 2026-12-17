@@ -1,0 +1,142 @@
+package {{ plan.opciones.paquete_java }}.model;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Entity
+@Table(name = "{{ entidad.nombre_snake }}")
+{% if entidad.es_raiz_herencia %}@Inheritance(strategy = InheritanceType.JOINED)
+{% endif %}public {% if entidad.es_abstracta %}abstract {% endif %}class {{ entidad.nombre }}{% if entidad.superclase %} extends {{ entidad.superclase }}{% endif %}{% if entidad.interfaces %} implements {{ entidad.interfaces | join(', ') }}{% endif %} {
+
+{% for atr in entidad.atributos %}
+{% if atr.es_clave_primaria %}
+    @Id
+{% if atr.tipo_java == 'UUID' %}
+    @GeneratedValue(strategy = GenerationType.UUID)
+{% elif atr.tipo_java in ['Long', 'Integer'] %}
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+{% endif %}
+    private {{ atr.tipo_java }} {{ atr.nombre_camel }};
+{% else %}
+{% if atr.es_enum %}
+    @Enumerated(EnumType.STRING)
+{% endif %}
+    @Column(name = "{{ atr.nombre_snake }}", nullable = {{ 'true' if atr.es_nulo else 'false' }})
+    private {{ atr.tipo_java }} {{ atr.nombre_camel }};
+{% endif %}
+{% endfor %}
+
+{% for rel in entidad.relaciones %}
+{% if rel.cardinalidad == 'OneToMany' %}
+    @OneToMany(mappedBy = "{{ rel.mapped_by }}"{% if rel.es_composicion %}, cascade = CascadeType.ALL, orphanRemoval = true{% else %}, cascade = CascadeType.MERGE{% endif %})
+    @JsonIgnore
+    private List<{{ rel.clase_destino }}> {{ rel.campo_java }} = new ArrayList<>();
+{% elif rel.cardinalidad == 'ManyToOne' %}
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "{{ rel.columna_fk }}", nullable = true)
+    private {{ rel.clase_destino }} {{ rel.campo_java }};
+{% elif rel.cardinalidad == 'OneToOne' %}
+    @OneToOne(fetch = FetchType.LAZY{% if rel.es_composicion %}, cascade = CascadeType.ALL, orphanRemoval = true{% endif %})
+    @JoinColumn(name = "{{ rel.columna_fk }}", nullable = true)
+    private {{ rel.clase_destino }} {{ rel.campo_java }};
+{% elif rel.cardinalidad == 'ManyToMany' %}
+    @ManyToMany
+    @JoinTable(
+        name = "{{ rel.tabla_union }}",
+        joinColumns = @JoinColumn(name = "{{ entidad.nombre_snake }}_id"),
+        inverseJoinColumns = @JoinColumn(name = "{{ rel.campo_snake }}_id")
+    )
+    private List<{{ rel.clase_destino }}> {{ rel.campo_java }} = new ArrayList<>();
+{% endif %}
+{% endfor %}
+
+{% if entidad.tiene_pk_propia %}
+    @Column(name = "sync_id", unique = true, nullable = false, length = 64)
+    private String syncId = UUID.randomUUID().toString();
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt = Instant.now();
+
+    @Column(name = "deleted", nullable = false)
+    private boolean deleted = false;
+
+    @PrePersist
+    @PreUpdate
+    protected void onTouch() {
+{% if entidad.tipo_pk_java == 'String' %}
+        if (this.{{ entidad.nombre_pk }} == null || this.{{ entidad.nombre_pk }}.isBlank()) {
+            this.{{ entidad.nombre_pk }} = UUID.randomUUID().toString();
+        }
+{% endif %}
+        if (this.syncId == null || this.syncId.isBlank()) {
+            this.syncId = UUID.randomUUID().toString();
+        }
+        this.updatedAt = Instant.now();
+    }
+{% endif %}
+
+    public {{ entidad.nombre }}() {}
+
+{% for atr in entidad.atributos %}
+    public {{ atr.tipo_java }} get{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}() {
+        return this.{{ atr.nombre_camel }};
+    }
+
+    public void set{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}({{ atr.tipo_java }} {{ atr.nombre_camel }}) {
+        this.{{ atr.nombre_camel }} = {{ atr.nombre_camel }};
+    }
+{% endfor %}
+
+{% for rel in entidad.relaciones %}
+{% if rel.cardinalidad in ['OneToMany', 'ManyToMany'] %}
+    public List<{{ rel.clase_destino }}> get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}() {
+        return this.{{ rel.campo_java }};
+    }
+
+    public void set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}(List<{{ rel.clase_destino }}> {{ rel.campo_java }}) {
+        this.{{ rel.campo_java }} = {{ rel.campo_java }};
+    }
+{% else %}
+    public {{ rel.clase_destino }} get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}() {
+        return this.{{ rel.campo_java }};
+    }
+
+    public void set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}({{ rel.clase_destino }} {{ rel.campo_java }}) {
+        this.{{ rel.campo_java }} = {{ rel.campo_java }};
+    }
+{% endif %}
+{% endfor %}
+
+{% if entidad.tiene_pk_propia %}
+    public String getSyncId() {
+        return this.syncId;
+    }
+
+    public void setSyncId(String syncId) {
+        this.syncId = syncId;
+    }
+
+    public Instant getUpdatedAt() {
+        return this.updatedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public boolean isDeleted() {
+        return this.deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
+    }
+{% endif %}
+}

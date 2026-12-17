@@ -1,0 +1,112 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:{{ plan.opciones.nombre_paquete_flutter }}/main.dart';
+import 'package:{{ plan.opciones.nombre_paquete_flutter }}/services/local_store.dart';
+import 'package:{{ plan.opciones.nombre_paquete_flutter }}/services/sync_service.dart';
+import 'package:{{ plan.opciones.nombre_paquete_flutter }}/services/voice_command_service.dart';
+
+void main() {
+  testWidgets('Renderiza la app generada con ThemeV2 y almacenamiento offline', (tester) async {
+    final store = MemoryOfflineStore();
+    final sync = SyncApiService(store: store);
+    await tester.pumpWidget(
+      DiagramadorGeneratedApp(store: store, syncService: sync, habilitarAutoSync: false),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text({{ plan.tema.nombre_app | dart_literal }}), findsOneWidget);
+  });
+
+  test('Cola de sincronización offline registra CREATE, UPDATE y marca sincronizados', () async {
+    final store = MemoryOfflineStore();
+    await store.guardarLocal('Cliente', '/api/clientes', {'nombre': 'Ana'});
+    final cola1 = await store.obtenerColaPendiente();
+    expect(cola1.length, 1);
+    expect(cola1.first.operacion, 'CREATE');
+    await store.actualizarLocal('Cliente', '/api/clientes', cola1.first.syncId, {'nombre': 'Ana Editada'});
+    final cola2 = await store.obtenerColaPendiente();
+    expect(cola2.length, 2);
+    expect(cola2.last.operacion, 'UPDATE');
+    await store.marcarSincronizados({cola1.first.queueId});
+    expect((await store.obtenerColaPendiente()).single.operacion, 'UPDATE');
+    await store.marcarSincronizados({cola2.last.queueId});
+    expect((await store.obtenerColaPendiente()).isEmpty, true);
+  });
+
+  test('Un HTTP 200 sin confirmación real no elimina la cola', () async {
+    final store = MemoryOfflineStore();
+    await store.guardarLocal('Cliente', '/api/clientes', {'nombre': 'Ana'});
+    final sync = SyncApiService(store: store, client: MockClient((request) async {
+      return http.Response('{"ok":false,"resultados":[]}', 200);
+    }));
+    expect(await sync.sincronizarPendientes(), false);
+    expect((await store.obtenerColaPendiente()).length, 1);
+  });
+
+  test('Solo reconoce la confirmación de la operación exacta', () async {
+    final store = MemoryOfflineStore();
+    await store.guardarLocal('Cliente', '/api/clientes', {'nombre': 'Ana'});
+    final sync = SyncApiService(store: store, client: MockClient((request) async {
+      final op = (jsonDecode(request.body)['operaciones'] as List).single as Map;
+      return http.Response(jsonEncode({'resultados': [{
+        'queueId': op['queueId'], 'syncId': op['syncId'],
+        'entidad': op['entidad'], 'estado': 'SINCRONIZADO',
+      }]}), 200);
+    }));
+    expect(await sync.sincronizarPendientes(), true);
+    expect(await store.obtenerColaPendiente(), isEmpty);
+  });
+
+  test('Una respuesta de lectura inválida no borra la caché sincronizada', () async {
+    final store = MemoryOfflineStore();
+    await store.reemplazarRemoto('Cliente', [{'syncId': 'valido', 'nombre': 'Ana'}]);
+    final sync = SyncApiService(store: store, client: MockClient((request) async {
+      return http.Response('[{"nombre":"registro sin identificador"}]', 200);
+    }));
+    expect(await sync.refrescarEntidad('Cliente', '/api/clientes'), false);
+    expect((await store.listar('Cliente')).single['nombre'], 'Ana');
+  });
+
+  test('Rechaza URL inválida y conserva la configuración previa', () {
+    final sync = SyncApiService(store: MemoryOfflineStore(), baseUrl: 'http://10.0.2.2:8080/api');
+    expect(sync.actualizarBaseUrl('file:///archivo'), false);
+    expect(sync.actualizarBaseUrl('https://usuario:clave@example.test/api'), false);
+    expect(sync.baseUrl, 'http://10.0.2.2:8080/api');
+    expect(sync.actualizarBaseUrl('https://example.test/api'), true);
+  });
+
+  test('SQLite conserva registros, ediciones y cola tras cerrar y reabrir', () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final dir = await Directory.systemTemp.createTemp('diagramador_sqlite_test_');
+    await databaseFactory.setDatabasesPath(dir.path);
+    final primero = SqliteOfflineStore();
+    final segundo = SqliteOfflineStore();
+    try {
+      await primero.guardarLocal('Cliente', '/api/clientes', {'nombre': 'Ana'});
+      final op = (await primero.obtenerColaPendiente()).single;
+      await primero.actualizarLocal('Cliente', '/api/clientes', op.syncId, {'nombre': 'Ana editada'});
+      await primero.close();
+      await segundo.init();
+      expect((await segundo.listar('Cliente')).single['nombre'], 'Ana editada');
+      final cola = await segundo.obtenerColaPendiente();
+      expect(cola.map((op) => op.operacion), ['CREATE', 'UPDATE']);
+      await segundo.marcarSincronizados({cola.first.queueId});
+      expect((await segundo.obtenerColaPendiente()).single.operacion, 'UPDATE');
+      expect((await segundo.listar('Cliente')).single['syncStatus'], 'pending_update');
+    } finally {
+      await primero.close();
+      await segundo.close();
+      await dir.delete(recursive: true);
+    }
+  });
+
+  test('Interpreta comandos de voz offline en español', () {
+    final voz = VoiceCommandService();
+    final syncCmd = voz.interpretar('sincronizar datos ahora');
+    expect(syncCmd.accion, 'sincronizar');
+  });
+}

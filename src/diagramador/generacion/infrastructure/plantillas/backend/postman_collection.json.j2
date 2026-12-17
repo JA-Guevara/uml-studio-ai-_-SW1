@@ -1,0 +1,109 @@
+{
+  "info": {
+    "name": "{{ plan.titulo }} · API Spring Boot",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Colección CRUD + /api/sync generada automáticamente con pruebas HTTP (plan {{ plan.canonical_hash }})"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:{{ plan.opciones.puerto_servidor }}" }
+  ],
+  "item": [
+    {
+      "name": "Sync · Health",
+      "request": { "method": "GET", "url": "{{ '{{baseUrl}}' }}/api/sync/health" },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] }
+        }
+      ]
+    },
+    {
+      "name": "Sync · Push lote offline",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{ '{{baseUrl}}' }}/api/sync",
+        "body": { "mode": "raw", "raw": {{ sync_payload_raw_json }} }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] }
+        }
+      ]
+    }{% for entidad in entidades_concretas %},
+    {
+      "name": "{{ entidad.nombre }} · 1. Listar",
+      "request": { "method": "GET", "url": "{{ '{{baseUrl}}' }}{{ entidad.ruta_api }}" },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] }
+        }
+      ]
+    },
+    {
+      "name": "{{ entidad.nombre }} · 2. Crear",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{ '{{baseUrl}}' }}{{ entidad.ruta_api }}",
+        "body": {
+          "mode": "raw",
+          "raw": {{ entidad_payloads_raw_json[entidad.nombre] }}
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "if (j.{{ entidad.nombre_pk }}) pm.collectionVariables.set('{{ entidad.nombre_snake }}_id', j.{{ entidad.nombre_pk }});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "{{ entidad.nombre }} · 3. Obtener por ID",
+      "request": { "method": "GET", "url": "{{ '{{baseUrl}}' }}{{ entidad.ruta_api }}/{{ '{{' }}{{ entidad.nombre_snake }}_id{{ '}}' }}" },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] }
+        }
+      ]
+    },
+    {
+      "name": "{{ entidad.nombre }} · 4. Actualizar",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{ '{{baseUrl}}' }}{{ entidad.ruta_api }}/{{ '{{' }}{{ entidad.nombre_snake }}_id{{ '}}' }}",
+        "body": {
+          "mode": "raw",
+          "raw": {{ entidad_payloads_raw_json[entidad.nombre] }}
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"] }
+        }
+      ]
+    },
+    {
+      "name": "{{ entidad.nombre }} · 5. Eliminar",
+      "request": { "method": "DELETE", "url": "{{ '{{baseUrl}}' }}{{ entidad.ruta_api }}/{{ '{{' }}{{ entidad.nombre_snake }}_id{{ '}}' }}" },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.test('HTTP 204', () => pm.response.to.have.status(204));"] }
+        }
+      ]
+    }{% endfor %}
+  ]
+}

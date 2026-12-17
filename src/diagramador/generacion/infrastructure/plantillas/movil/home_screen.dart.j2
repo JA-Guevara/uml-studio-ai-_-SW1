@@ -1,0 +1,536 @@
+import 'package:flutter/material.dart';
+import '../services/local_store.dart';
+import '../services/sync_service.dart';
+import '../services/voice_command_service.dart';
+
+class EntityMeta {
+  final String nombre;
+  final String rutaApi;
+  final List<String> campos;
+  final Map<String, String> tipos;
+  final List<String> requeridos;
+  final List<String> accionesNegocio;
+
+  const EntityMeta({
+    required this.nombre,
+    required this.rutaApi,
+    required this.campos,
+    required this.accionesNegocio,
+    this.tipos = const {},
+    this.requeridos = const [],
+  });
+}
+
+class HomeScreen extends StatefulWidget {
+  final OfflineStorage store;
+  final SyncApiService syncService;
+  final bool habilitarAutoSync;
+
+  const HomeScreen({
+    super.key,
+    required this.store,
+    required this.syncService,
+    this.habilitarAutoSync = true,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const List<EntityMeta> entidades = [
+{% for entidad in entidades_concretas %}
+    EntityMeta(
+      nombre: '{{ entidad.nombre }}',
+      rutaApi: '{{ entidad.ruta_api }}',
+      campos: [{% for a in entidad.campos_requeridos_dto %}'{{ a.nombre_camel }}',{% endfor %}{% for r in entidad.relaciones %}{% if r.cardinalidad in ['ManyToOne','OneToOne'] %}'{{ r.campo_java }}Id',{% elif r.cardinalidad == 'ManyToMany' %}'{{ r.campo_java }}Ids',{% endif %}{% endfor %}],
+      tipos: {
+{% for a in entidad.campos_requeridos_dto %}
+        '{{ a.nombre_camel }}': '{{ a.tipo_java }}',
+{% endfor %}
+{% for r in entidad.relaciones %}
+{% if r.cardinalidad in ['ManyToOne','OneToOne'] %}
+        '{{ r.campo_java }}Id': '{{ r.tipo_pk_destino }}',
+{% elif r.cardinalidad == 'ManyToMany' %}
+        '{{ r.campo_java }}Ids': 'List:{{ r.tipo_pk_destino }}',
+{% endif %}
+{% endfor %}
+      },
+      requeridos: [{% for a in entidad.campos_requeridos_dto %}{% if not a.es_nulo %}'{{ a.nombre_camel }}',{% endif %}{% endfor %}],
+      accionesNegocio: [{% for m in entidad.metodos %}{% if m.descripcion_funcional %}'{{ m.nombre }}',{% endif %}{% endfor %}],
+    ),
+{% endfor %}
+  ];
+
+  final VoiceCommandService _voz = VoiceCommandService();
+  final TextEditingController _vozCtrl = TextEditingController();
+  int _indiceActual = 0;
+  bool _escuchando = false;
+  List<Map<String, dynamic>> _registros = const [];
+  int _pendientesSync = 0;
+  int _cargaEstado = 0;
+  String _estadoRed = 'SQLite offline listo';
+
+  EntityMeta get _entidadActual =>
+      entidades.isNotEmpty
+          ? entidades[_indiceActual]
+          : const EntityMeta(nombre: 'Entidad', rutaApi: '/api/entidades', campos: ['nombre'], accionesNegocio: []);
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarEstado();
+    if (widget.habilitarAutoSync) {
+      _sincronizar();
+      widget.syncService.iniciarAutoSincronizacion((ok) {
+        if (!mounted) return;
+        if (ok) {
+          final meta = _entidadActual;
+          widget.syncService.refrescarEntidad(meta.nombre, meta.rutaApi).then((_) => _cargarEstado());
+        } else {
+          _cargarEstado();
+        }
+        setState(() {
+          _estadoRed = ok ? 'Sincronizado automáticamente' : 'Sin conexión · guardado en SQLite';
+        });
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _voz.detenerEscucha();
+    _vozCtrl.dispose();
+    widget.syncService.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cargarEstado() async {
+    final carga = ++_cargaEstado;
+    final entidad = _entidadActual.nombre;
+    await widget.store.init();
+    final lista = await widget.store.listar(entidad);
+    final cola = await widget.store.obtenerColaPendiente();
+    if (!mounted || carga != _cargaEstado || entidad != _entidadActual.nombre) return;
+    setState(() {
+      _registros = lista;
+      _pendientesSync = cola.length;
+    });
+  }
+
+  Future<void> _crearRegistroRapido(String entidadNombre, String rutaApi, Map<String, dynamic> valores) async {
+    await widget.store.guardarLocal(entidadNombre, rutaApi, valores);
+    await _cargarEstado();
+    if (!mounted) return;
+    setState(() {
+      _estadoRed = 'Guardado en SQLite ($_pendientesSync pendientes de sincronizar)';
+    });
+    if (widget.habilitarAutoSync) await _sincronizar();
+  }
+
+  Future<void> _sincronizar() async {
+    final meta = _entidadActual;
+    final pendientesOk = await widget.syncService.sincronizarPendientes();
+    final refrescado = await widget.syncService.refrescarEntidad(meta.nombre, meta.rutaApi);
+    final ok = pendientesOk && refrescado;
+    await _cargarEstado();
+    if (!mounted) return;
+    setState(() {
+      _estadoRed = ok
+          ? 'Sincronizado con Spring Boot'
+          : widget.syncService.ultimoError ?? 'Sincronización incompleta: se conservan los datos locales';
+    });
+  }
+
+  Future<void> _seleccionarEntidad(int indice, {bool refrescar = true}) async {
+    if (indice < 0 || indice >= entidades.length) return;
+    setState(() { _indiceActual = indice; _registros = const []; });
+    await _cargarEstado();
+    if (refrescar && mounted && widget.habilitarAutoSync) await _sincronizar();
+  }
+
+  Future<void> _alternarMicrofono() async {
+    if (_escuchando) {
+      await _voz.detenerEscucha();
+      if (mounted) setState(() => _escuchando = false);
+      return;
+    }
+    final iniciado = await _voz.iniciarEscuchaOffline(
+      onResultado: (texto, esFinal) {
+        if (!mounted) return;
+        setState(() => _vozCtrl.text = texto);
+        if (esFinal && texto.trim().isNotEmpty) {
+          setState(() => _escuchando = false);
+          _procesarComandoVoz(texto);
+        }
+      },
+    );
+    if (!mounted) return;
+    if (iniciado) {
+      setState(() => _escuchando = true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Micrófono no disponible; escribe el comando en la barra.')),
+      );
+    }
+  }
+
+  Future<void> _procesarComandoVoz(String texto) async {
+    final res = _voz.interpretar(texto);
+    if (res.accion == 'sincronizar') {
+      await _sincronizar();
+    } else if (res.entidad != null) {
+      final idx = entidades.indexWhere((e) => e.nombre == res.entidad);
+      if (idx >= 0) {
+        await _seleccionarEntidad(idx, refrescar: res.accion == 'listar');
+        if (!mounted) return;
+        final meta = entidades[idx];
+        if (res.accion == 'crear') {
+          // Nunca copiar la frase a campos de fechas, números ni identificadores.
+          // El usuario confirma los valores tipados antes de crear el registro.
+          await _abrirFormulario(prefill: res.valores);
+        } else if (res.accion == 'eliminar' || res.accion == 'actualizar') {
+          final elegido = await _elegirRegistroVoz(meta);
+          if (!mounted || elegido == null) return;
+          if (res.accion == 'eliminar') {
+            await _confirmarEliminar(meta, elegido);
+          } else {
+            await _abrirFormulario(existente: elegido, prefill: res.valores);
+          }
+        } else {
+          await _cargarEstado();
+        }
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.mensaje)));
+    _vozCtrl.clear();
+  }
+
+  Future<Map<String, dynamic>?> _elegirRegistroVoz(EntityMeta meta) async {
+    final lista = await widget.store.listar(meta.nombre);
+    if (!mounted) return null;
+    if (lista.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No hay registros para seleccionar.')));
+      return null;
+    }
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Selecciona ${meta.nombre}'),
+        content: SizedBox(width: double.maxFinite, height: 320, child: ListView.builder(
+          itemCount: lista.length,
+          itemBuilder: (_, i) {
+            final registro = lista[i];
+            final titulo = meta.campos.isNotEmpty ? (registro[meta.campos.first] ?? meta.nombre).toString() : meta.nombre;
+            return ListTile(title: Text(titulo), subtitle: Text('ID local: ${registro["syncId"]}'),
+              onTap: () => Navigator.pop(ctx, registro));
+          },
+        )),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar'))],
+      ),
+    );
+  }
+
+  dynamic _convertirCampo(String tipo, String valor) {
+    final v = valor.trim();
+    if (tipo.startsWith('List:')) {
+      if (v.isEmpty) return <dynamic>[];
+      return v.split(',').map((s) => _convertirCampo(tipo.substring(5), s)).toList();
+    }
+    if (v.isEmpty) return null;
+    switch (tipo) {
+      case 'Integer':
+      case 'Long':
+        final n = int.tryParse(v);
+        if (n == null) throw const FormatException('Escribe un número entero');
+        return n;
+      case 'Double':
+      case 'BigDecimal':
+        final n = double.tryParse(v.replaceAll(',', '.'));
+        if (n == null || !n.isFinite) throw const FormatException('Escribe un número válido');
+        return tipo == 'BigDecimal' ? v.replaceAll(',', '.') : n;
+      case 'Boolean':
+        final b = v.toLowerCase();
+        if (['true', 'si', 'sí', '1'].contains(b)) return true;
+        if (['false', 'no', '0'].contains(b)) return false;
+        throw const FormatException('Usa sí/no o true/false');
+      case 'UUID':
+        if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(v)) {
+          throw const FormatException('Identificador UUID inválido');
+        }
+        return v;
+      case 'LocalDate':
+      case 'LocalDateTime':
+        final fecha = DateTime.tryParse(v);
+        if (fecha == null || (tipo == 'LocalDate' && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v))) {
+          throw const FormatException('Fecha inválida; usa AAAA-MM-DD o ISO 8601');
+        }
+        return v;
+      default:
+        return v;
+    }
+  }
+
+  Future<void> _confirmarEliminar(EntityMeta meta, Map<String, dynamic> registro) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Eliminar ${meta.nombre}'),
+        content: Text('¿Eliminar ${meta.campos.isEmpty ? registro['syncId'] : registro[meta.campos.first]}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.store.eliminarLocal(meta.nombre, meta.rutaApi, registro['syncId'].toString());
+    await _cargarEstado();
+    if (mounted && widget.habilitarAutoSync) await _sincronizar();
+  }
+
+  Future<void> _abrirFormulario({Map<String, dynamic>? existente, Map<String, String> prefill = const {}}) async {
+    final meta = _entidadActual;
+    final esEdicion = existente != null;
+    final controladores = {
+      for (final c in meta.campos)
+          c: TextEditingController(text: prefill[c] ?? (!esEdicion ? '' : existente[c] is List
+              ? (existente[c] as List).join(', ') : (existente[c] ?? '').toString())),
+    };
+    final formulario = GlobalKey<FormState>();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(esEdicion ? 'Editar ${meta.nombre}' : 'Nuevo ${meta.nombre}'),
+        content: SingleChildScrollView(
+          child: Form(key: formulario, child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: meta.campos
+                .map((c) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TextFormField(
+                        controller: controladores[c],
+                        decoration: InputDecoration(labelText: c, helperText: meta.tipos[c]),
+                        validator: (texto) {
+                          if (meta.requeridos.contains(c) && (texto ?? '').trim().isEmpty) {
+                            return 'Campo obligatorio';
+                          }
+                          try {
+                            _convertirCampo(meta.tipos[c] ?? 'String', texto ?? '');
+                            return null;
+                          } on FormatException catch (e) {
+                            return e.message;
+                          }
+                        },
+                      ),
+                    ))
+                .toList(),
+          )),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () async {
+              if (formulario.currentState?.validate() != true) return;
+              final datos = {for (final e in controladores.entries)
+                e.key: _convertirCampo(meta.tipos[e.key] ?? 'String', e.value.text)};
+              Navigator.pop(ctx);
+              if (esEdicion) {
+                await widget.store.actualizarLocal(
+                  meta.nombre,
+                  meta.rutaApi,
+                  existente['syncId'].toString(),
+                  datos,
+                );
+                await _cargarEstado();
+                if (mounted) {
+                  setState(() => _estadoRed = 'Editado en SQLite ($_pendientesSync pendientes)');
+                  if (widget.habilitarAutoSync) await _sincronizar();
+                }
+              } else {
+                await _crearRegistroRapido(meta.nombre, meta.rutaApi, datos);
+              }
+            },
+            child: Text(esEdicion ? 'Actualizar' : 'Guardar'),
+          ),
+        ],
+      ),
+    );
+    for (final controlador in controladores.values) {
+      controlador.dispose();
+    }
+  }
+
+  Future<void> _configurarServidorApi() async {
+    final ctrl = TextEditingController(text: widget.syncService.baseUrl);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('URL del backend Spring Boot'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(
+                labelText: 'Ej. http://192.168.1.10:8080/api',
+                hintText: 'http://10.0.2.2:8080/api',
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Usa la dirección del mismo backend generado. Los cambios locales podrían pertenecer a otra base si cambias de servidor.'),
+          ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () {
+              if (!widget.syncService.actualizarBaseUrl(ctrl.text)) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('URL HTTP/HTTPS inválida o sincronización en curso.')));
+                return;
+              }
+              Navigator.pop(ctx);
+              setState(() => _estadoRed = 'API configurada: ${widget.syncService.baseUrl}');
+            },
+            child: const Text('Aplicar'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = _entidadActual;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text({{ plan.tema.nombre_app | dart_literal }}),
+        actions: [
+          IconButton(
+            tooltip: 'Configurar URL del backend',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _configurarServidorApi,
+          ),
+          IconButton(
+            tooltip: 'Sincronizar ahora',
+            icon: Badge(
+              isLabelVisible: _pendientesSync > 0,
+              label: Text('$_pendientesSync'),
+              child: const Icon(Icons.sync),
+            ),
+            onPressed: _sincronizar,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (entidades.length > 5)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: DropdownButton<int>(
+                value: _indiceActual,
+                isExpanded: true,
+                items: List.generate(entidades.length, (i) => DropdownMenuItem(value: i, child: Text(entidades[i].nombre))),
+                onChanged: (i) {
+                  if (i == null) return;
+                  _seleccionarEntidad(i);
+                },
+              ),
+            ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            color: Theme.of(context).colorScheme.primaryContainer,
+            child: Text(_estadoRed, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                IconButton.filled(
+                  tooltip: _escuchando ? 'Detener micrófono' : 'Dictar comando por voz offline',
+                  style: IconButton.styleFrom(
+                    backgroundColor: _escuchando ? Theme.of(context).colorScheme.error : null,
+                  ),
+                  icon: Icon(_escuchando ? Icons.stop : Icons.mic),
+                  onPressed: _alternarMicrofono,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _vozCtrl,
+                    decoration: InputDecoration(
+                      hintText: _escuchando
+                          ? 'Escuchando voz offline…'
+                          : 'Di o escribe: "crear ${meta.nombre.toLowerCase()}"',
+                    ),
+                    onSubmitted: _procesarComandoVoz,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => _procesarComandoVoz(_vozCtrl.text),
+                  child: const Text('Ir'),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _registros.isEmpty
+                ? Center(
+                    child: Text('Sin registros de ${meta.nombre}. Crea uno manual o por voz.'),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    itemCount: _registros.length,
+                    itemBuilder: (_, i) {
+                      final r = _registros[i];
+                      final titulo = meta.campos.isNotEmpty
+                          ? (r[meta.campos.first] ?? meta.nombre).toString()
+                          : meta.nombre;
+                      return Card(
+                        child: ListTile(
+                          title: Text(titulo),
+                          subtitle: Text('Estado: ${r['syncStatus']} · ${meta.rutaApi}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Editar registro',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => _abrirFormulario(existente: r),
+                              ),
+                              IconButton(
+                                tooltip: 'Eliminar registro',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _confirmarEliminar(meta, r),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _abrirFormulario(),
+        icon: const Icon(Icons.add),
+        label: Text('Nuevo ${meta.nombre}'),
+      ),
+      bottomNavigationBar: entidades.length >= 2 && entidades.length <= 5
+          ? NavigationBar(
+              selectedIndex: _indiceActual,
+              onDestinationSelected: (i) {
+                _seleccionarEntidad(i);
+              },
+              destinations: entidades
+                  .take(5)
+                  .map((e) => NavigationDestination(icon: const Icon(Icons.table_chart), label: e.nombre))
+                  .toList(),
+            )
+          : null,
+    );
+  }
+}

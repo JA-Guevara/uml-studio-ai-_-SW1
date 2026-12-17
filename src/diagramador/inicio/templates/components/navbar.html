@@ -7,8 +7,11 @@
       {% if not user.is_authenticated %}
         <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#funciones">Funciones</a>
         <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#como-funciona">Cómo funciona</a>
+        <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" {% if request.resolver_match.url_name == 'ficha_qr' %}aria-current="page"{% endif %}>Ficha QR</a>
       {% else %}
-        <a class="navbar__enlace" href="#" aria-disabled="true" title="Disponible con el módulo Diagramas">Mis diagramas</a>
+        <a class="navbar__enlace" href="{% url 'diagramas:lista' %}" {% if request.resolver_match.app_name == 'diagramas' %}aria-current="page"{% endif %}>Mis proyectos</a>
+        <a class="navbar__enlace" href="{% url 'bitacora:sistema' %}" {% if request.resolver_match.app_name == 'bitacora' %}aria-current="page"{% endif %}>Bitácora</a>
+        <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" {% if request.resolver_match.url_name == 'ficha_qr' %}aria-current="page"{% endif %}>Ficha QR</a>
       {% endif %}
     </nav>
     <div class="navbar__acciones">
@@ -16,6 +19,7 @@
         <a class="boton boton--fantasma solo-escritorio" href="{% url 'autenticacion:iniciar_sesion' %}">Iniciar sesión</a>
         <a class="boton solo-escritorio" href="{% url 'autenticacion:registrar_usuario' %}">Crear cuenta</a>
       {% else %}
+        {% include 'components/campana_notificaciones.html' %}
         {% include 'components/menu_usuario.html' %}
       {% endif %}
       <button class="boton boton--secundario navbar__hamburguesa" type="button" @click="toggle()" :aria-expanded="abierto" aria-controls="menu-movil" :aria-label="abierto ? 'Cerrar menú' : 'Abrir menú'">
@@ -28,12 +32,16 @@
     {% if not user.is_authenticated %}
       <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#funciones" @click="cerrar()">Funciones</a>
       <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#como-funciona" @click="cerrar()">Cómo funciona</a>
+      <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" @click="cerrar()">Ficha QR</a>
       <div class="navbar__movil-acciones">
         <a class="boton boton--secundario" href="{% url 'autenticacion:iniciar_sesion' %}" @click="cerrar()">Iniciar sesión</a>
         <a class="boton" href="{% url 'autenticacion:registrar_usuario' %}" @click="cerrar()">Crear cuenta</a>
       </div>
     {% else %}
-      <a class="navbar__enlace" href="#" aria-disabled="true">Mis diagramas</a>
+      <a class="navbar__enlace" href="{% url 'diagramas:lista' %}" @click="cerrar()">Mis proyectos</a>
+      <a class="navbar__enlace" href="{% url 'bitacora:sistema' %}" @click="cerrar()">Bitácora</a>
+      <a class="navbar__enlace" href="{% url 'colaboracion:mis_invitaciones' %}" @click="cerrar()">Invitaciones y avisos</a>
+      <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" @click="cerrar()">Ficha QR</a>
       <form method="post" action="{% url 'autenticacion:cerrar_sesion' %}" style="margin-top:8px;">
         {% csrf_token %}
         <button class="boton boton--secundario boton--bloque" type="submit">Cerrar sesión</button>

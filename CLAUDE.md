@@ -1,3 +1,3 @@
 # CLAUDE.md
 
-Lee y sigue `AGENTS.md`. El plan está en `docs/autenticacion/PLAN.md`.
+Lee y sigue `AGENTS.md`. La documentación del proyecto empieza en `docs/README.md`.

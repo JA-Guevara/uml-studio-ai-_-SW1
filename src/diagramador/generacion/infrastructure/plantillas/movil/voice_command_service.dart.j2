@@ -1,0 +1,154 @@
+import 'package:speech_to_text/speech_to_text.dart';
+
+/// Resultado estructurado de un comando de voz CRUD en español.
+class VoiceIntentResult {
+  final String accion; // crear | listar | actualizar | eliminar | sincronizar | desconocido
+  final String? entidad;
+  final String? valor;
+  final Map<String, String> valores;
+  final String mensaje;
+
+  const VoiceIntentResult({
+    required this.accion,
+    this.entidad,
+    this.valor,
+    this.valores = const {},
+    required this.mensaje,
+  });
+}
+
+/// Reconocimiento de voz real en el dispositivo (`speech_to_text` modo `onDevice: true`)
+/// + intérprete determinista offline de comandos CRUD para las entidades UML generadas.
+class VoiceCommandService {
+  final SpeechToText _speech = SpeechToText();
+  bool _inicializado = false;
+
+  static const List<Map<String, dynamic>> gramaticaEntidades = [
+{% for cmd in plan.comandos_voz_es %}
+    {
+      'entidad': '{{ cmd.entidad }}',
+      'ruta': '{{ cmd.ruta_api }}',
+      'palabras': ['{{ cmd.entidad | lower }}', '{{ cmd.entidad | lower }}s'],
+      'campos': [{% for campo in cmd.campos %}'{{ campo }}',{% endfor %}],
+    },
+{% endfor %}
+  ];
+
+  bool get estaEscuchando => _speech.isListening;
+
+  Future<bool> inicializar() async {
+    if (_inicializado) return true;
+    try {
+      _inicializado = await _speech.initialize();
+    } catch (_) {
+      _inicializado = false;
+    }
+    return _inicializado;
+  }
+
+  Future<bool> iniciarEscuchaOffline({
+    required void Function(String transcripcion, bool esFinal) onResultado,
+  }) async {
+    final listo = await inicializar();
+    if (!listo) return false;
+    try {
+      final locales = await _speech.locales();
+      final espanoles = locales.where((l) => l.localeId.toLowerCase().startsWith('es')).toList();
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          localeId: espanoles.isEmpty ? null : espanoles.first.localeId,
+          onDevice: true,
+          listenMode: ListenMode.confirmation,
+          partialResults: true,
+        ),
+        onResult: (res) {
+          onResultado(res.recognizedWords, res.finalResult);
+        },
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> detenerEscucha() async {
+    if (_speech.isListening) {
+      await _speech.stop();
+    }
+  }
+
+  VoiceIntentResult interpretar(String transcripcion) {
+    final limpio = transcripcion.trim().toLowerCase();
+    if (limpio.isEmpty) {
+      return const VoiceIntentResult(
+        accion: 'desconocido',
+        mensaje: 'No se escuchó ningún comando de voz.',
+      );
+    }
+
+    final verbo = RegExp(r'\b(?:sincroniz\w*|crea\w*|nuevo|nueva|registra\w*|edita\w*|modifica\w*|actualiza\w*|elimina\w*|borra\w*|lista\w*|muestra\w*)\b').firstMatch(limpio)?.group(0) ?? '';
+    if (RegExp(r'\bno\s+(?:quiero\s+)?(?:crea\w*|registra\w*|edita\w*|modifica\w*|actualiza\w*|elimina\w*|borra\w*|sincroniz\w*)\b').hasMatch(limpio)) {
+      return const VoiceIntentResult(accion: 'desconocido', mensaje: 'No ejecutaré un comando negado.');
+    }
+    if (verbo.startsWith('sincroniz')) {
+      return const VoiceIntentResult(
+        accion: 'sincronizar',
+        mensaje: 'Sincronizando cola SQLite con el backend Spring Boot…',
+      );
+    }
+
+    String? entidadDetectada;
+    List<String> campos = [];
+    for (final item in gramaticaEntidades) {
+      final palabras = (item['palabras'] as List<String>);
+      if (palabras.any((p) => RegExp(r'\b' + RegExp.escape(p) + r'\b').hasMatch(limpio))) {
+        entidadDetectada = item['entidad'] as String;
+        campos = List<String>.from(item['campos'] as List);
+        break;
+      }
+    }
+
+    if (entidadDetectada == null) {
+      return VoiceIntentResult(
+        accion: 'desconocido',
+        mensaje: 'Comando no reconocido: "$transcripcion". Prueba decir "crear <entidad>" o "sincronizar".',
+      );
+    }
+
+    final editar = ['edita', 'modifica', 'actualiza'].any(verbo.startsWith);
+    if (editar || ['crea', 'nuev', 'registra'].any(verbo.startsWith)) {
+      final valores = <String, String>{};
+      // Ejemplo: «crear cliente nombre Ana, correo ana@ejemplo.com».
+      // Solo se extraen campos expresamente mencionados.
+      for (final segmento in transcripcion.split(RegExp(r'[,;]'))) {
+        for (final campo in campos) {
+          final etiqueta = campo.replaceAllMapped(RegExp(r'[A-Z]'), (m) => ' ${m.group(0)!}').toLowerCase();
+          final patron = RegExp('\\b(?:${RegExp.escape(campo)}|${RegExp.escape(etiqueta)})\\s*[:=]?\\s+(.+)\$', caseSensitive: false);
+          final match = patron.firstMatch(segmento);
+          if (match != null) {
+            valores[campo] = match.group(1)!.trim();
+          }
+        }
+      }
+      return VoiceIntentResult(
+        accion: editar ? 'actualizar' : 'crear',
+        entidad: entidadDetectada,
+        valor: transcripcion.trim(),
+        valores: valores,
+        mensaje: editar ? 'Selecciona el registro de $entidadDetectada y confirma los cambios.' : 'Revisa los datos de $entidadDetectada antes de guardar.',
+      );
+    }
+    if (verbo.startsWith('elimina') || verbo.startsWith('borra')) {
+      return VoiceIntentResult(
+        accion: 'eliminar',
+        entidad: entidadDetectada,
+        mensaje: 'Confirma el registro de $entidadDetectada que deseas eliminar.',
+      );
+    }
+    return VoiceIntentResult(
+      accion: 'listar',
+      entidad: entidadDetectada,
+      mensaje: 'Mostrando registros de $entidadDetectada.',
+    );
+  }
+}

@@ -1,0 +1,100 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Compartir y QR · {{ diagrama.titulo }}{% endblock %}
+
+{% block app_contenido %}
+<div class="cabecera-pagina">
+  <div>
+    <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:4px;">
+      <a href="{% url 'diagramas:lienzo' slug=diagrama.slug %}">← Volver al lienzo de {{ diagrama.titulo }}</a>
+    </p>
+    <h1>Compartir por enlace y QR</h1>
+    <p class="cabecera-pagina__subtitulo">Genera enlaces con fecha de vencimiento para presentación de solo lectura o unión directa al equipo.</p>
+  </div>
+  <a class="boton boton--secundario" href="{% url 'colaboracion:colaboradores' diagrama_id=diagrama.id %}">Gestionar equipo</a>
+</div>
+
+<div class="rejilla-2" style="align-items:start;">
+  <section class="tarjeta-app">
+    <h2 style="font-size:1.05rem;margin-bottom:12px;">Nuevo enlace compartido</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% include 'components/errores_formulario.html' with form=form %}
+      <div class="campo-grupo">
+        <label for="{{ form.etiqueta.id_for_label }}">{{ form.etiqueta.label }}</label>
+        {{ form.etiqueta }}
+      </div>
+      <div class="campo-grupo">
+        <label for="{{ form.tipo.id_for_label }}">{{ form.tipo.label }}</label>
+        {{ form.tipo }}
+      </div>
+      <div class="rejilla-2">
+        <div class="campo-grupo">
+          <label for="{{ form.rol_otorgado.id_for_label }}">{{ form.rol_otorgado.label }}</label>
+          {{ form.rol_otorgado }}
+        </div>
+        <div class="campo-grupo">
+          <label for="{{ form.dias_vigencia.id_for_label }}">{{ form.dias_vigencia.label }}</label>
+          {{ form.dias_vigencia }}
+        </div>
+      </div>
+      <div class="campo-grupo">
+        <label for="{{ form.max_usos.id_for_label }}">{{ form.max_usos.label }}</label>
+        {{ form.max_usos }}
+      </div>
+      <button type="submit" class="boton">Generar enlace + QR</button>
+    </form>
+  </section>
+
+  <section class="tarjeta-app">
+    <h2 style="font-size:1.05rem;margin-bottom:12px;">Enlaces emitidos ({{ enlaces|length }})</h2>
+    {% if enlaces %}
+    <div style="display:grid;gap:14px;">
+      {% for item in enlaces %}
+      <article style="padding:14px;border:1px solid var(--color-borde);border-radius:12px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <span class="pildora {% if item.vigente %}pildora--exito{% else %}pildora--error{% endif %}">
+              {% if item.vigente %}Activo{% elif not item.enlace.activo %}Revocado{% elif item.expirado %}Expirado{% else %}Agotado{% endif %}
+            </span>
+            <span class="pildora pildora--info">
+              {% if item.enlace.tipo == 'solo_lectura' %}Solo lectura pública{% else %}Unirse como {{ item.enlace.rol_otorgado|title }}{% endif %}
+            </span>
+          </div>
+          <strong style="display:block;font-size:0.92rem;">{{ item.enlace.etiqueta|default:"Enlace compartido" }}</strong>
+          <code style="display:block;font-size:0.78rem;margin:6px 0;word-break:break-all;color:var(--color-primario);">{{ item.url }}</code>
+          <p style="font-size:0.78rem;color:var(--color-texto-suave);">
+            Usos: {{ item.enlace.usos_actuales }}{% if item.enlace.max_usos %} / {{ item.enlace.max_usos }}{% endif %}
+            {% if item.enlace.expira_en %} · Vence {{ item.enlace.expira_en|date:"d/m/Y H:i" }}{% endif %}
+          </p>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+            {% if item.vigente %}
+            <a class="boton boton--secundario boton--xs" href="{{ item.url }}" target="_blank" rel="noopener">Abrir</a>
+            <button type="button" class="boton boton--secundario boton--xs"
+                    onclick="navigator.clipboard.writeText('{{ item.url|escapejs }}'); window.mostrarToast('success', 'Enlace copiado al portapapeles.');">
+              Copiar enlace
+            </button>
+            <form method="post" action="{% url 'colaboracion:revocar_enlace' diagrama_id=diagrama.id enlace_id=item.enlace.id %}">
+              {% csrf_token %}
+              <button type="submit" class="boton boton--peligro boton--xs">Revocar</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% if item.qr_svg %}
+        <div style="background:#ffffff;padding:8px;border-radius:10px;border:1px solid var(--color-borde);width:118px;flex-shrink:0;" aria-label="Código QR del enlace">
+          {{ item.qr_svg|safe }}
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="estado-vacio" style="padding:26px 14px;">
+      <strong>Aún no creaste enlaces compartidos</strong>
+      <p style="font-size:0.86rem;">Crea un enlace con QR para mostrar el diagrama en la defensa o invitar al equipo al instante.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

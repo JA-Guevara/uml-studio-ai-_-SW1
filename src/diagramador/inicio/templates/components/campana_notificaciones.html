@@ -1,0 +1,81 @@
+<div class="campana"
+     x-data="campanaNotificaciones('{% url 'colaboracion:resumen_notificaciones' %}', '{{ csrf_token }}')"
+     x-init="iniciar()"
+     @click.outside="abierto = false"
+     @keydown.escape.window="abierto = false">
+  <button type="button"
+          class="campana__boton"
+          @click="alternar()"
+          :aria-expanded="abierto"
+          aria-haspopup="menu"
+          aria-label="Notificaciones e invitaciones">
+    {% include 'components/icono.html' with nombre='campana' clase='' %}
+    <span class="campana__badge" x-show="total > 0" x-text="total > 99 ? '99+' : total" x-cloak></span>
+  </button>
+
+  <div class="campana__panel" x-show="abierto" x-transition.origin.top.right x-cloak role="dialog" aria-label="Notificaciones e invitaciones">
+    <div class="campana__cabecera">
+      <div>
+        <strong>Notificaciones</strong>
+        <span class="campana__sub" x-text="total > 0 ? (total + ' pendiente(s)') : 'Todo al día'"></span>
+      </div>
+      <button type="button"
+              class="boton boton--fantasma boton--xs"
+              x-show="noLeidas > 0"
+              @click="marcarTodasLeidas()">
+        Marcar leídas
+      </button>
+    </div>
+
+    <div class="campana__cuerpo">
+      <template x-if="invitaciones.length > 0">
+        <div class="campana__bloque">
+          <div class="campana__seccion">Invitaciones (<span x-text="invitaciones.length"></span>)</div>
+          <template x-for="inv in invitaciones" :key="inv.id">
+            <article class="campana__inv">
+              <div class="campana__inv-top">
+                <strong x-text="inv.diagrama_titulo"></strong>
+                <span class="pildora pildora--primario" x-text="inv.rol"></span>
+              </div>
+              <p class="campana__meta">
+                De <strong x-text="inv.remitente"></strong> · Vence <span x-text="inv.expira_en"></span>
+              </p>
+              <div class="campana__inv-acciones">
+                <form method="post" :action="inv.url_aceptar">
+                  <input type="hidden" name="csrfmiddlewaretoken" :value="csrf">
+                  <button type="submit" class="boton boton--xs">Aceptar</button>
+                </form>
+                <form method="post" :action="inv.url_rechazar">
+                  <input type="hidden" name="csrfmiddlewaretoken" :value="csrf">
+                  <button type="submit" class="boton boton--secundario boton--xs">Rechazar</button>
+                </form>
+              </div>
+            </article>
+          </template>
+        </div>
+      </template>
+
+      <div class="campana__bloque">
+        <div class="campana__seccion" x-show="notificaciones.length > 0">Actividad reciente</div>
+        <template x-for="n in notificaciones" :key="n.id">
+          <a class="campana__item" :class="{ 'campana__item--nueva': !n.leida }" :href="n.enlace || urlBandeja">
+            <span class="campana__punto" x-show="!n.leida"></span>
+            <div style="min-width:0;flex:1;">
+              <strong x-text="n.titulo"></strong>
+              <p x-show="n.cuerpo" x-text="n.cuerpo"></p>
+              <small x-text="n.fecha"></small>
+            </div>
+          </a>
+        </template>
+        <div class="campana__vacio" x-show="invitaciones.length === 0 && notificaciones.length === 0">
+          {% include 'components/icono.html' with nombre='check' clase='' %}
+          <span>No tienes avisos ni invitaciones pendientes.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="campana__pie">
+      <a href="{% url 'colaboracion:mis_invitaciones' %}">Ver bandeja completa →</a>
+    </div>
+  </div>
+</div>

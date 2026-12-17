@@ -1,1 +1,3 @@
-"""Importar aquí los modelos ORM de infrastructure.persistence.models cuando existan."""
+from diagramador.generacion.infrastructure.models import ArtefactoGenerado
+
+__all__ = ["ArtefactoGenerado"]

@@ -15,9 +15,26 @@ dependencies = [
     "channels-redis>=4,<5",
     "daphne>=4,<5",
     "redis>=5,<9",
+    "jinja2>=3.1,<4",
+    "lxml>=5,<6",
+    "httpx>=0.27,<1",
+    "Pillow>=10.4,<13",
+    "pydantic>=2.9,<3",
+    "segno>=1.6,<2",
+    "pywebpush>=2.0,<3",
 ]
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "pytest-django>=4,<5", "ruff>=0.9,<1", "import-linter>=2,<3"]
+dev = [
+    "ruff>=0.9,<1",
+    "import-linter>=2,<3",
+    "pytest>=8,<10",
+    "pytest-django>=4.9,<5",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "diagramador.config.settings.test"
+testpaths = ["src/diagramador"]
+pythonpath = ["src"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
@@ -28,17 +45,12 @@ include = ["diagramador*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-"*" = ["templates/*.html", "templates/**/*.html", "static/**/*", "templates_codigo/**/*"]
-
-[tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "diagramador.config.settings.dev"
-python_files = ["test_*.py"]
-norecursedirs = ["venv", "staticfiles"]
+"*" = ["templates/*.html", "templates/**/*.html", "static/**/*", "infrastructure/plantillas/**/*", "infrastructure/prompts/**/*"]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-exclude = ["venv", "staticfiles", "migrations", ".tmp"]
+exclude = ["venv", ".venv", "staticfiles", "migrations", "docs"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
@@ -48,19 +60,82 @@ root_packages = ["diagramador"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Dominio sin Django ni infraestructura"
+name = "Regla 5 · domain/ es Python puro: sin Django, Channels, config, features ni infrastructure"
 type = "forbidden"
 source_modules = ["diagramador.autenticacion.domain", "diagramador.diagramas.domain", "diagramador.colaboracion.domain", "diagramador.asistente_ia.domain", "diagramador.intercambio_xmi.domain", "diagramador.generacion.domain", "diagramador.bitacora.domain"]
-forbidden_modules = ["django", "channels", "diagramador.config", "diagramador.autenticacion.infrastructure", "diagramador.diagramas.infrastructure", "diagramador.colaboracion.infrastructure", "diagramador.asistente_ia.infrastructure", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.infrastructure", "diagramador.bitacora.infrastructure"]
+forbidden_modules = ["django", "channels", "diagramador.config", "diagramador.autenticacion.infrastructure", "diagramador.diagramas.infrastructure", "diagramador.colaboracion.infrastructure", "diagramador.asistente_ia.infrastructure", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.infrastructure", "diagramador.bitacora.infrastructure", "diagramador.inicio.features", "diagramador.autenticacion.features", "diagramador.diagramas.features", "diagramador.colaboracion.features", "diagramador.asistente_ia.features", "diagramador.intercambio_xmi.features", "diagramador.generacion.features", "diagramador.bitacora.features"]
 
 [[tool.importlinter.contracts]]
-name = "Utilidades técnicas sin negocio"
+name = "Capas · infrastructure/ no depende de features/"
+type = "forbidden"
+source_modules = ["diagramador.autenticacion.infrastructure", "diagramador.diagramas.infrastructure", "diagramador.colaboracion.infrastructure", "diagramador.asistente_ia.infrastructure", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.infrastructure", "diagramador.bitacora.infrastructure"]
+forbidden_modules = ["diagramador.inicio.features", "diagramador.autenticacion.features", "diagramador.diagramas.features", "diagramador.colaboracion.features", "diagramador.asistente_ia.features", "diagramador.intercambio_xmi.features", "diagramador.generacion.features", "diagramador.bitacora.features"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · inicio solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.inicio"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · autenticacion solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.autenticacion"]
+forbidden_modules = ["diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · diagramas solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.diagramas"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · colaboracion solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.colaboracion"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · asistente_ia solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.asistente_ia"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · intercambio_xmi solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.intercambio_xmi"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · generacion solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.generacion"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.bitacora.domain", "diagramador.bitacora.features", "diagramador.bitacora.infrastructure", "diagramador.bitacora.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 4 · bitacora solo usa otras apps por su api.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.bitacora"]
+forbidden_modules = ["diagramador.autenticacion.domain", "diagramador.autenticacion.features", "diagramador.autenticacion.infrastructure", "diagramador.autenticacion.models", "diagramador.diagramas.domain", "diagramador.diagramas.features", "diagramador.diagramas.infrastructure", "diagramador.diagramas.models", "diagramador.colaboracion.domain", "diagramador.colaboracion.features", "diagramador.colaboracion.infrastructure", "diagramador.colaboracion.models", "diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.infrastructure", "diagramador.asistente_ia.models", "diagramador.intercambio_xmi.domain", "diagramador.intercambio_xmi.features", "diagramador.intercambio_xmi.infrastructure", "diagramador.generacion.domain", "diagramador.generacion.features", "diagramador.generacion.infrastructure", "diagramador.generacion.models"]
+
+[[tool.importlinter.contracts]]
+name = "Regla 3 · la IA externa solo se importa en asistente_ia/contenedor.py"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["diagramador.asistente_ia.domain", "diagramador.asistente_ia.features", "diagramador.asistente_ia.api"]
+forbidden_modules = ["diagramador.asistente_ia.infrastructure.proveedores", "diagramador.asistente_ia.infrastructure.voz", "diagramador.asistente_ia.infrastructure.vision"]
+
+[[tool.importlinter.contracts]]
+name = "config/utils es técnico: sin negocio"
 type = "forbidden"
 source_modules = ["diagramador.config.utils"]
 forbidden_modules = ["diagramador.inicio", "diagramador.autenticacion", "diagramador.diagramas", "diagramador.colaboracion", "diagramador.asistente_ia", "diagramador.intercambio_xmi", "diagramador.generacion", "diagramador.bitacora"]
-
-[[tool.importlinter.contracts]]
-name = "Autenticacion sin otros modulos del negocio"
-type = "forbidden"
-source_modules = ["diagramador.autenticacion"]
-forbidden_modules = ["diagramador.diagramas", "diagramador.colaboracion", "diagramador.asistente_ia", "diagramador.intercambio_xmi", "diagramador.generacion", "diagramador.bitacora"]

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block body_clase %}modo-lienzo{% endblock %}
+
+{% block content %}
+<div class="entorno-lienzo">
+  {% block lienzo_contenido %}{% endblock %}
+</div>
+{% endblock %}
+
+{% block pie %}{% endblock %}

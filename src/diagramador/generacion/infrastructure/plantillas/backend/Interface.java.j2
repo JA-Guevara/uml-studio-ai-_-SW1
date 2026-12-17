@@ -1,0 +1,11 @@
+package {{ plan.opciones.paquete_java }}.model;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+public interface {{ interfaz.nombre }} {
+{% for m in interfaz.metodos %}
+    {{ m.tipo_retorno_java }} {{ m.nombre }}({% for p in m.parametros %}{{ p[1] }} {{ p[0] }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endfor %}
+}

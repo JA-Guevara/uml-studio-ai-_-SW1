@@ -1,0 +1,13 @@
+-- Datos semilla generados automáticamente para {{ plan.titulo }}
+{% for s in semillas_raiz %}
+-- Semilla base para {{ s.nombre }}
+INSERT INTO {{ s.tabla }} ({{ s.columnas | join(', ') }})
+VALUES ({{ s.valores | join(', ') }});
+{% endfor %}
+{% for sub in semillas_subclases %}
+-- Semilla base para subclase JOINED {{ sub.nombre }} (hereda de {{ sub.padre_tabla }})
+INSERT INTO {{ sub.padre_tabla }} ({{ sub.padre_columnas | join(', ') }})
+VALUES ({{ sub.padre_valores | join(', ') }});
+INSERT INTO {{ sub.nombre_snake }} ({{ sub.hijo_columnas | join(', ') }})
+VALUES ({{ sub.hijo_valores | join(', ') }});
+{% endfor %}

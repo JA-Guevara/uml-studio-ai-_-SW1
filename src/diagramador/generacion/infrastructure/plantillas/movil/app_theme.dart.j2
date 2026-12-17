@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+
+/// Tema Material 3 generado 1:1 desde el editor visual ThemeV2 del Diagramador UML 2.5.
+/// Preset: {{ plan.tema.preset }} · Contraste WCAG AA: {{ 'Aprobado' if plan.wcag.aprobado_wcag_aa else 'Revisar' }}
+class AppTheme {
+  static const Color primario = {{ colores_dart.primario }};
+  static const Color secundario = {{ colores_dart.secundario }};
+  static const Color fondo = {{ colores_dart.fondo }};
+  static const Color superficie = {{ colores_dart.superficie }};
+  static const Color texto = {{ colores_dart.texto }};
+  static const Color error = {{ colores_dart.error }};
+  static const Color exito = {{ colores_dart.exito }};
+  static const double radioTarjetas = {{ plan.tema.radio_tarjetas }}.0;
+  static const double radioBotones = {{ plan.tema.radio_botones }}.0;
+
+  static ThemeData buildTheme() {
+    const brightness = {{ 'Brightness.dark' if plan.tema.modo_oscuro else 'Brightness.light' }};
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: primario,
+      brightness: brightness,
+      primary: primario,
+      secondary: secundario,
+      surface: superficie,
+      error: error,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: fondo,
+      cardTheme: CardThemeData(
+        color: superficie,
+        elevation: 1,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radioTarjetas),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primario,
+          foregroundColor: const {{ colores_dart.texto_sobre_primario }},
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radioBotones),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: superficie,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radioBotones),
+        ),
+      ),
+    );
+  }
+}

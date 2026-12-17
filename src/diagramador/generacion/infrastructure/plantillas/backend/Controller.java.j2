@@ -1,0 +1,59 @@
+package {{ plan.opciones.paquete_java }}.controller;
+
+import {{ plan.opciones.paquete_java }}.dto.{{ entidad.nombre }}Dto;
+import {{ plan.opciones.paquete_java }}.service.{{ entidad.nombre }}Service;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("{{ entidad.ruta_api }}")
+@CrossOrigin(origins = "*")
+public class {{ entidad.nombre }}Controller {
+
+    private final {{ entidad.nombre }}Service service;
+
+    public {{ entidad.nombre }}Controller({{ entidad.nombre }}Service service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public List<{{ entidad.nombre }}Dto> listar() {
+        return service.listar();
+    }
+
+    @GetMapping("/{id}")
+    public {{ entidad.nombre }}Dto obtener(@PathVariable {{ entidad.tipo_pk_java }} id) {
+        return service.obtenerPorId(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<{{ entidad.nombre }}Dto> crear(@Valid @RequestBody {{ entidad.nombre }}Dto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(dto));
+    }
+
+    @PutMapping("/{id}")
+    public {{ entidad.nombre }}Dto actualizar(@PathVariable {{ entidad.tipo_pk_java }} id, @Valid @RequestBody {{ entidad.nombre }}Dto dto) {
+        return service.actualizar(id, dto);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(@PathVariable {{ entidad.tipo_pk_java }} id) {
+        service.eliminar(id);
+    }
+{% for m in entidad.metodos %}{% if m.descripcion_funcional %}
+
+    @PostMapping("/{id}/{{ m.nombre }}")
+    public Map<String, Object> {{ m.nombre }}(
+        @PathVariable {{ entidad.tipo_pk_java }} id,
+        @RequestBody(required = false) Map<String, Object> payload
+    ) {
+        return service.ejecutar{{ m.nombre[0]|upper }}{{ m.nombre[1:] }}(id, payload == null ? Map.of() : payload);
+    }
+{% endif %}{% endfor %}
+}

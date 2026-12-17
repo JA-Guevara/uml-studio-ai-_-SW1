@@ -1,0 +1,262 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+String _nuevoSyncId() {
+  final random = Random.secure();
+  return List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+}
+
+class PendingSyncOp {
+  final int queueId;
+  final String syncId;
+  final String entidad;
+  final String rutaApi;
+  final String operacion;
+  final Map<String, dynamic> payload;
+
+  PendingSyncOp({
+    required this.queueId,
+    required this.syncId,
+    required this.entidad,
+    required this.rutaApi,
+    required this.operacion,
+    required this.payload,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'queueId': queueId,
+        'syncId': syncId,
+        'entidad': entidad,
+        'rutaApi': rutaApi,
+        'operacion': operacion,
+        'payload': payload,
+      };
+}
+
+abstract class OfflineStorage {
+  Future<void> init();
+  Future<List<Map<String, dynamic>>> listar(String entidad);
+  Future<void> guardarLocal(String entidad, String rutaApi, Map<String, dynamic> registro);
+  Future<void> actualizarLocal(String entidad, String rutaApi, String syncId, Map<String, dynamic> cambios);
+  Future<void> eliminarLocal(String entidad, String rutaApi, String syncId);
+  Future<void> reemplazarRemoto(String entidad, List<Map<String, dynamic>> remotos);
+  Future<List<PendingSyncOp>> obtenerColaPendiente();
+  Future<void> marcarSincronizados(Set<int> queueIds);
+}
+
+class SqliteOfflineStore implements OfflineStorage {
+  Future<Database>? _db;
+  Future<Database> _obtenerDb() => _db ??= _abrirDb();
+
+  Future<Database> _abrirDb() async {
+    final dir = await getDatabasesPath();
+    return openDatabase(
+      p.join(dir, '{{ plan.opciones.nombre_paquete_flutter }}_offline.db'),
+      version: 1,
+      onCreate: (db, _) async {
+        await db.execute('''
+          CREATE TABLE registros (
+            sync_id TEXT PRIMARY KEY,
+            entidad TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            sync_status TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE cola_sync (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sync_id TEXT NOT NULL,
+            entidad TEXT NOT NULL,
+            ruta_api TEXT NOT NULL,
+            operacion TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          )
+        ''');
+      },
+    );
+  }
+
+  @override
+  Future<void> init() async { await _obtenerDb(); }
+
+  Future<void> close() async {
+    if (_db == null) return;
+    final db = await _db!;
+    await db.close();
+    _db = null;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listar(String entidad) async {
+    final db = await _obtenerDb();
+    final filas = await db.query('registros', where: 'entidad = ?', whereArgs: [entidad],
+        orderBy: 'updated_at DESC');
+    return filas.map((f) => Map<String, dynamic>.from(jsonDecode(f['payload'] as String) as Map)
+      ..['syncId'] = f['sync_id']
+      ..['syncStatus'] = f['sync_status']).toList();
+  }
+
+  Future<void> _encolar(Transaction tx, String id, String entidad, String ruta, String op, Map<String, dynamic> payload) async {
+    await tx.insert('cola_sync', {
+      'sync_id': id, 'entidad': entidad, 'ruta_api': ruta,
+      'operacion': op, 'payload': jsonEncode(payload), 'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> _guardar(Transaction tx, String id, String entidad, Map<String, dynamic> payload, String estado) async {
+    await tx.insert('registros', {
+      'sync_id': id, 'entidad': entidad, 'payload': jsonEncode(payload),
+      'sync_status': estado, 'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  @override
+  Future<void> guardarLocal(String entidad, String rutaApi, Map<String, dynamic> registro) async {
+    final db = await _obtenerDb();
+    final id = _nuevoSyncId();
+    final copia = {...registro, 'syncId': id}..remove('syncStatus');
+    await db.transaction((tx) async {
+      await _guardar(tx, id, entidad, copia, 'pending_create');
+      await _encolar(tx, id, entidad, rutaApi, 'CREATE', copia);
+    });
+  }
+
+  @override
+  Future<void> actualizarLocal(String entidad, String rutaApi, String syncId, Map<String, dynamic> cambios) async {
+    final db = await _obtenerDb();
+    await db.transaction((tx) async {
+      final filas = await tx.query('registros', where: 'sync_id = ? AND entidad = ?', whereArgs: [syncId, entidad]);
+      if (filas.isEmpty) throw StateError('Registro local no encontrado');
+      final anterior = Map<String, dynamic>.from(jsonDecode(filas.first['payload'] as String) as Map);
+      final copia = {...anterior, ...cambios, 'syncId': syncId}..remove('syncStatus');
+      await _guardar(tx, syncId, entidad, copia, 'pending_update');
+      await _encolar(tx, syncId, entidad, rutaApi, 'UPDATE', copia);
+    });
+  }
+
+  @override
+  Future<void> eliminarLocal(String entidad, String rutaApi, String syncId) async {
+    final db = await _obtenerDb();
+    await db.transaction((tx) async {
+      await tx.delete('registros', where: 'sync_id = ? AND entidad = ?', whereArgs: [syncId, entidad]);
+      await _encolar(tx, syncId, entidad, rutaApi, 'DELETE', {'syncId': syncId});
+    });
+  }
+
+  @override
+  Future<void> reemplazarRemoto(String entidad, List<Map<String, dynamic>> remotos) async {
+    final db = await _obtenerDb();
+    await db.transaction((tx) async {
+      final cola = await tx.query('cola_sync', columns: ['sync_id'], where: 'entidad = ?', whereArgs: [entidad]);
+      final pendientes = cola.map((f) => f['sync_id']).toSet();
+      await tx.delete('registros', where: 'entidad = ? AND sync_status = ?', whereArgs: [entidad, 'synced']);
+      for (final r in remotos) {
+        final id = r['syncId']?.toString();
+        if (id == null || id.isEmpty || pendientes.contains(id)) continue;
+        await _guardar(tx, id, entidad, {...r, 'syncId': id}..remove('syncStatus'), 'synced');
+      }
+    });
+  }
+
+  @override
+  Future<List<PendingSyncOp>> obtenerColaPendiente() async {
+    final db = await _obtenerDb();
+    final filas = await db.query('cola_sync', orderBy: 'id ASC');
+    return filas.map((f) => PendingSyncOp(
+      queueId: f['id'] as int, syncId: f['sync_id'] as String,
+      entidad: f['entidad'] as String, rutaApi: f['ruta_api'] as String,
+      operacion: f['operacion'] as String,
+      payload: Map<String, dynamic>.from(jsonDecode(f['payload'] as String) as Map),
+    )).toList();
+  }
+
+  @override
+  Future<void> marcarSincronizados(Set<int> queueIds) async {
+    if (queueIds.isEmpty) return;
+    final db = await _obtenerDb();
+    await db.transaction((tx) async {
+      for (final id in queueIds) {
+        final filas = await tx.query('cola_sync', where: 'id = ?', whereArgs: [id]);
+        if (filas.isEmpty) continue;
+        final syncId = filas.first['sync_id'];
+        final entidad = filas.first['entidad'];
+        await tx.delete('cola_sync', where: 'id = ?', whereArgs: [id]);
+        final restantes = await tx.query('cola_sync', where: 'sync_id = ? AND entidad = ?', whereArgs: [syncId, entidad], limit: 1);
+        if (restantes.isEmpty) {
+          await tx.update('registros', {'sync_status': 'synced'},
+              where: 'sync_id = ? AND entidad = ?', whereArgs: [syncId, entidad]);
+        }
+      }
+    });
+  }
+}
+
+class MemoryOfflineStore implements OfflineStorage {
+  final Map<String, List<Map<String, dynamic>>> _tablas = {};
+  final List<PendingSyncOp> _cola = [];
+  int _siguiente = 1;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<List<Map<String, dynamic>>> listar(String entidad) async =>
+      (_tablas[entidad] ?? []).map((r) => Map<String, dynamic>.from(r)).toList();
+
+  void _encolar(String entidad, String ruta, String id, String op, Map<String, dynamic> payload) {
+    _cola.add(PendingSyncOp(queueId: _siguiente++, syncId: id, entidad: entidad,
+        rutaApi: ruta, operacion: op, payload: Map<String, dynamic>.from(payload)));
+  }
+
+  @override
+  Future<void> guardarLocal(String entidad, String rutaApi, Map<String, dynamic> registro) async {
+    final id = _nuevoSyncId();
+    final copia = {...registro, 'syncId': id, 'syncStatus': 'pending_create'};
+    _tablas.putIfAbsent(entidad, () => []).insert(0, copia);
+    _encolar(entidad, rutaApi, id, 'CREATE', copia);
+  }
+
+  @override
+  Future<void> actualizarLocal(String entidad, String rutaApi, String syncId, Map<String, dynamic> cambios) async {
+    final lista = _tablas[entidad] ?? [];
+    final idx = lista.indexWhere((r) => r['syncId'] == syncId);
+    if (idx < 0) throw StateError('Registro local no encontrado');
+    final copia = {...lista[idx], ...cambios, 'syncId': syncId, 'syncStatus': 'pending_update'};
+    lista[idx] = copia;
+    _encolar(entidad, rutaApi, syncId, 'UPDATE', copia);
+  }
+
+  @override
+  Future<void> eliminarLocal(String entidad, String rutaApi, String syncId) async {
+    _tablas[entidad]?.removeWhere((r) => r['syncId'] == syncId);
+    _encolar(entidad, rutaApi, syncId, 'DELETE', {'syncId': syncId});
+  }
+
+  @override
+  Future<void> reemplazarRemoto(String entidad, List<Map<String, dynamic>> remotos) async {
+    final ids = _cola.where((op) => op.entidad == entidad).map((op) => op.syncId).toSet();
+    final pendientes = (_tablas[entidad] ?? []).where((r) => ids.contains(r['syncId'])).toList();
+    _tablas[entidad] = [...pendientes,
+      ...remotos.where((r) => r['syncId'] != null && !ids.contains(r['syncId']))
+        .map((r) => {...r, 'syncStatus': 'synced'})];
+  }
+
+  @override
+  Future<List<PendingSyncOp>> obtenerColaPendiente() async => List.unmodifiable(_cola);
+
+  @override
+  Future<void> marcarSincronizados(Set<int> queueIds) async {
+    final confirmadas = _cola.where((op) => queueIds.contains(op.queueId)).toList();
+    _cola.removeWhere((op) => queueIds.contains(op.queueId));
+    for (final op in confirmadas) {
+      if (_cola.any((pendiente) => pendiente.syncId == op.syncId && pendiente.entidad == op.entidad)) continue;
+      for (final item in _tablas[op.entidad] ?? []) {
+        if (item['syncId'] == op.syncId) item['syncStatus'] = 'synced';
+      }
+    }
+  }
+}

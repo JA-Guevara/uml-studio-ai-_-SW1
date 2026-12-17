@@ -1,0 +1,411 @@
+{% extends 'layouts/aplicacion.html' %}
+{% load static %}
+
+{% block title %}Mis proyectos · Diagramador UML 2.5{% endblock %}
+
+{% block scripts %}
+  <script defer src="{% static 'diagramas/js/foto_uml.js' %}?v=20261217k"></script>
+  <script defer src="{% static 'diagramas/js/nuevo_proyecto.js' %}?v=20261217k"></script>
+{% endblock %}
+
+{% block app_cabecera %}
+<div class="pagina-app__cabecera"
+     x-data="nuevoProyectoWizard()"
+     data-abrir-nuevo="{% if abrir_nuevo %}1{% else %}0{% endif %}"
+     data-modo-nuevo="{{ modo_nuevo|default:'plantilla' }}"
+     @keydown.escape.window="cerrarModal()">
+  <div>
+    <span class="etiqueta">Espacio de modelado</span>
+    <h1>Tus proyectos UML 2.5</h1>
+    <p>Crea proyectos desde plantilla, foto/cámara, XMI o IA, asigna roles (Editor / Lector) y genera Spring Boot + Flutter.</p>
+  </div>
+  <div class="pagina-app__acciones">
+    <button class="boton" type="button" @click="abrirModal('plantilla')">
+      {% include 'components/icono.html' with nombre='mas' clase='icono--sm' %}
+      <span>Nuevo proyecto</span>
+    </button>
+  </div>
+
+  <!-- ASISTENTE PROFESIONAL DE CREACIÓN EN 2 PASOS (Origen + Equipo/Roles/QR) -->
+  <div class="modal-velo" x-show="modalNuevo" x-cloak role="dialog" aria-modal="true" aria-labelledby="titulo-nuevo-diag">
+    <div class="modal-caja modal-caja--amplia" @click.outside="cerrarModal()">
+      <div class="modal-caja__cabecera" style="justify-content:space-between;">
+        <div style="display:flex;gap:14px;align-items:flex-start;">
+          <div class="modal-caja__icono">
+            {% include 'components/icono.html' with nombre='diagrama' clase='' %}
+          </div>
+          <div>
+            <h2 id="titulo-nuevo-diag">Nuevo proyecto UML 2.5</h2>
+            <p>Configura el origen del diagrama y define desde el inicio quién puede verlo o editarlo.</p>
+          </div>
+        </div>
+        <button type="button" class="boton boton--fantasma boton--icono" @click="cerrarModal()" aria-label="Cerrar">
+          {% include 'components/icono.html' with nombre='cerrar' clase='icono--sm' %}
+        </button>
+      </div>
+
+      <!-- Indicador de pasos del wizard -->
+      <div class="pasos-wizard" role="tablist" aria-label="Pasos de creación">
+        <button type="button" class="paso-wizard" :class="{ 'paso-wizard--activo': paso === 1 }" @click="paso = 1">
+          <span class="paso-wizard__num">1</span>
+          <span>
+            <strong>Origen y datos</strong>
+            <small>Plantilla, foto/cámara, XMI o IA</small>
+          </span>
+        </button>
+        <button type="button" class="paso-wizard" :class="{ 'paso-wizard--activo': paso === 2 }" @click="irPaso2()">
+          <span class="paso-wizard__num">2</span>
+          <span>
+            <strong>Equipo, roles y QR</strong>
+            <small x-text="invitados.length ? (invitados.length + ' invitado(s)' + (generarQr ? ' + QR' : '')) : (generarQr ? 'Con enlace y QR' : 'Privado (configurable)')"></small>
+          </span>
+        </button>
+      </div>
+
+      <form method="post" action="{% url 'diagramas:crear' %}" enctype="multipart/form-data" @submit="enviarProyecto($event)">
+        {% csrf_token %}
+        <input type="hidden" name="origen" :value="modo">
+        <input type="hidden" name="invitados_json" :value="JSON.stringify(invitados)">
+        <input type="hidden" name="generar_qr_inicial" :value="generarQr ? '1' : '0'">
+        <input type="hidden" name="tipo_enlace_inicial" :value="tipoEnlace">
+        <input type="hidden" name="rol_enlace_inicial" :value="rolEnlace">
+        <input type="hidden" name="dias_enlace_inicial" :value="diasEnlace">
+        <input type="hidden" name="ir_a_acceso" :value="abrirEnAcceso ? '1' : '0'">
+
+        <div class="alerta alerta--error" x-show="errorPaso" x-cloak style="margin-bottom:12px;font-size:0.86rem;">
+          <span x-text="errorPaso"></span>
+        </div>
+
+        <!-- ======================= PASO 1: ORIGEN Y DATOS ======================= -->
+        <div x-show="paso === 1">
+          <!-- Selector de origen en 4 tarjetas claras -->
+          <div class="pestanas" style="margin-bottom:14px;" role="tablist" aria-label="Origen del proyecto">
+            <button type="button" class="pestana" :class="{ 'pestana--activa': modo === 'plantilla' }" @click="cambiarModo('plantilla')">
+              {% include 'components/icono.html' with nombre='diagrama' clase='icono--sm' %}
+              <span>Plantilla</span>
+            </button>
+            <button type="button" class="pestana" :class="{ 'pestana--activa': modo === 'imagen' }" @click="cambiarModo('imagen')">
+              {% include 'components/icono.html' with nombre='camara' clase='icono--sm' %}
+              <span>Foto / Cámara</span>
+            </button>
+            <button type="button" class="pestana" :class="{ 'pestana--activa': modo === 'xmi' }" @click="cambiarModo('xmi')">
+              {% include 'components/icono.html' with nombre='subir' clase='icono--sm' %}
+              <span>Importar XMI</span>
+            </button>
+            <button type="button" class="pestana" :class="{ 'pestana--activa': modo === 'ia' }" @click="cambiarModo('ia')">
+              {% include 'components/icono.html' with nombre='chispa' clase='icono--sm' %}
+              <span>Describir con IA</span>
+            </button>
+          </div>
+
+          <div class="campo-grupo">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label for="id_titulo">
+                Título del proyecto
+                <span x-show="modo === 'xmi' || modo === 'imagen'" style="font-weight:500;color:var(--color-texto-suave);">(opcional)</span>
+              </label>
+              <span class="contador-chars" x-text="titulo.length + '/150'"></span>
+            </div>
+            <input id="id_titulo" name="titulo" type="text" x-model="titulo"
+                   maxlength="150"
+                   :placeholder="modo === 'xmi' ? 'Vacío = toma el nombre del paquete XMI' : (modo === 'imagen' ? 'Ej. Pizarra de Ventas (opcional)' : 'Ej. Sistema de Inscripciones Académicas')">
+          </div>
+
+          <!-- MODO 1: PLANTILLA -->
+          <div x-show="modo === 'plantilla'">
+            <div class="campo-grupo">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <label for="id_descripcion">Descripción (opcional)</label>
+                <span class="contador-chars" x-text="descripcion.length + '/500'"></span>
+              </div>
+              <textarea id="id_descripcion" name="descripcion" rows="2" maxlength="500" x-model="descripcion"
+                        placeholder="Alcance del dominio o módulos principales"></textarea>
+            </div>
+            <div class="campo-grupo">
+              <label>Plantilla base</label>
+              <input type="hidden" name="plantilla" :value="plantilla">
+              <div class="rejilla-2" style="gap:10px;">
+                {% for p in plantillas %}
+                  <button type="button"
+                          class="opcion-tarjeta"
+                          :class="{ 'opcion-tarjeta--activa': plantilla === '{{ p.clave }}' }"
+                          @click="plantilla = '{{ p.clave }}'">
+                    <strong>
+                      <span>{{ p.nombre }}</span>
+                      <span class="pildora pildora--primario">{{ p.etiqueta }}</span>
+                    </strong>
+                    <small>{{ p.descripcion }}</small>
+                  </button>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <!-- MODO 2: FOTO / CÁMARA (IA VISIÓN) -->
+          <div x-show="modo === 'imagen'" x-cloak>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <button type="button" class="boton boton--secundario boton--sm" @click="camaraActiva ? detenerCamara() : abrirCamara()">
+                {% include 'components/icono.html' with nombre='camara' clase='icono--sm' %}
+                <span x-text="camaraActiva ? 'Cerrar cámara' : 'Abrir cámara en vivo'"></span>
+              </button>
+              <button type="button" class="boton boton--secundario boton--sm" x-show="previewImagen" @click="limpiarImagen()">
+                Cambiar foto
+              </button>
+            </div>
+            <p x-show="errorCamara" x-text="errorCamara" style="color:var(--color-aviso);font-size:0.84rem;margin-bottom:10px;"></p>
+
+            <div x-show="camaraActiva" style="margin-bottom:12px;border:1px solid var(--color-primario);border-radius:var(--radio);overflow:hidden;background:#000;">
+              <video x-ref="videoCamara" autoplay playsinline muted style="width:100%;max-height:260px;object-fit:cover;display:block;"></video>
+              <canvas x-ref="canvasCamara" hidden></canvas>
+              <div style="padding:10px;display:flex;justify-content:center;gap:10px;background:var(--color-superficie-2);">
+                <button type="button" class="boton boton--sm" @click="capturarFoto()">
+                  {% include 'components/icono.html' with nombre='camara' clase='icono--sm' %}
+                  <span>Capturar foto</span>
+                </button>
+                <button type="button" class="boton boton--secundario boton--sm" @click="detenerCamara()">Cancelar</button>
+              </div>
+            </div>
+
+            <div class="zona-archivo" x-show="!camaraActiva && !previewImagen">
+              <input type="file" name="imagen" x-ref="inputImagen" accept="image/*" capture="environment" @change="alElegirImagen($event)">
+              {% include 'components/icono.html' with nombre='imagen' clase='icono--lg' %}
+              <strong>Arrastra una foto de tu pizarra o haz clic para subir</strong>
+              <span class="campo-ayuda">PNG, JPG o WEBP (máx. 10 MB) · Detecta clases, atributos y relaciones UML.</span>
+            </div>
+
+            <div x-show="previewImagen" style="border:1px solid var(--color-primario);border-radius:var(--radio);overflow:hidden;background:var(--color-panel);">
+              <img :src="previewImagen" alt="Vista previa de imagen UML" style="width:100%;max-height:220px;object-fit:contain;display:block;">
+              <div style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--color-texto-suave);background:var(--color-superficie-2);">
+                <span x-text="nombreImagen"></span>
+                <span class="pildora pildora--exito">Lista para analizar</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;">
+                <button type="button" class="boton boton--secundario boton--sm" :disabled="preparandoImagen" @click="ajustarFoto((giroImagen + 90) % 360, manuscritoImagen)">Girar 90°</button>
+                <button type="button" class="boton boton--secundario boton--sm" :disabled="preparandoImagen" :aria-pressed="manuscritoImagen" @click="ajustarFoto(giroImagen, !manuscritoImagen)" x-text="manuscritoImagen ? 'Quitar contraste' : 'Mejorar manuscrito'"></button>
+                <button type="button" class="boton boton--secundario boton--sm" :disabled="preparandoImagen" @click="ajustarFoto(0, false)">Original</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODO 3: IMPORTAR XMI -->
+          <div x-show="modo === 'xmi'" x-cloak>
+            <div class="zona-archivo">
+              <input type="file" name="archivo_xmi" accept=".xmi,.xml" @change="nombreXmi = ($event.target.files[0] ? $event.target.files[0].name : ''); errorPaso = ''">
+              {% include 'components/icono.html' with nombre='subir' clase='icono--lg' %}
+              <strong x-text="nombreXmi || 'Selecciona o arrastra tu archivo .xmi / .xml'"></strong>
+              <span class="campo-ayuda">Compatible ida y vuelta con Enterprise Architect (XMI 1.1 · máx. 5 MB).</span>
+            </div>
+            <p class="campo-ayuda" style="margin-top:10px;">
+              ¿Deseas fusionar un XMI dentro de un diagrama que ya existe?
+              <a href="{% url 'intercambio_xmi:importar' %}">Ir al importador con fusión →</a>
+            </p>
+          </div>
+
+          <!-- MODO 4: DESCRIBIR CON IA / VOZ -->
+          <div x-show="modo === 'ia'" x-cloak>
+            <div class="campo-grupo">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <label for="id_prompt_ia">Describe tu sistema o dicta las clases</label>
+                <button type="button" class="boton boton--secundario boton--xs" @click="dictarPrompt()">
+                  {% include 'components/icono.html' with nombre='microfono' clase='icono--sm' %}
+                  <span x-text="dictando ? 'Escuchando…' : 'Dictar por voz'"></span>
+                </button>
+              </div>
+              <textarea id="id_prompt_ia" name="prompt_ia" rows="4" x-model="promptIa"
+                        placeholder="Ej. Sistema de biblioteca con Libro, Socio, Prestamo (fecha, devolucion) y Multa; un Socio realiza muchos Prestamos."></textarea>
+              <div class="chips-rapidos">
+                <button type="button" class="chip-rapido" @click="promptIa = 'Crea un sistema de inventario con Categoria, Producto (nombre, precio, stock) y MovimientoStock'; if (!titulo) titulo = 'Sistema de Inventario'">+ Inventario</button>
+                <button type="button" class="chip-rapido" @click="promptIa = 'Crea un sistema de hotel con Huesped, Habitacion, Reserva y Pago; Huesped realiza muchas Reservas'; if (!titulo) titulo = 'Gestión Hotelera'">+ Hotel</button>
+                <button type="button" class="chip-rapido" @click="promptIa = 'Crea Persona abstracta con Cliente y Empleado que heredan de Persona, y Factura asociada a Cliente'; if (!titulo) titulo = 'Facturación'">+ Facturación</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-caja__acciones" style="margin-top:18px;justify-content:space-between;flex-wrap:wrap;">
+            <button type="button" class="boton boton--secundario" @click="cerrarModal()">Cancelar</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="boton boton--secundario" @click="irPaso2()">
+                {% include 'components/icono.html' with nombre='equipo' clase='icono--sm' %}
+                <span>Configurar equipo y roles →</span>
+              </button>
+              <button type="submit" class="boton" :disabled="enviando" @click="abrirEnAcceso = false">
+                <span x-show="enviando" class="spinner" x-cloak></span>
+                <span x-text="enviando ? (modo === 'imagen' ? 'Analizando imagen con IA…' : 'Creando…') : 'Crear ahora'">Crear ahora</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============== PASO 2: EQUIPO, ROLES, PERMISOS Y QR =============== -->
+        <div x-show="paso === 2" x-cloak>
+          <div class="campo-grupo">
+            <label>Visibilidad inicial del proyecto</label>
+            <div class="rejilla-2" style="gap:10px;">
+              <button type="button" class="opcion-tarjeta"
+                      :class="{ 'opcion-tarjeta--activa': accesoInicial === 'privado' && invitados.length === 0 }"
+                      @click="accesoInicial = 'privado'; invitados = []">
+                <strong>Solo yo (Propietario) <span class="pildora">Privado</span></strong>
+                <small>Empiezas solo y luego invitas integrantes cuando quieras.</small>
+              </button>
+              <button type="button" class="opcion-tarjeta"
+                      :class="{ 'opcion-tarjeta--activa': accesoInicial === 'equipo' || invitados.length > 0 }"
+                      @click="accesoInicial = 'equipo'">
+                <strong>Con equipo desde el inicio <span class="pildora pildora--primario">Roles</span></strong>
+                <small>Invita editores o lectores por correo al crear el proyecto.</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Constructor dinámico de integrantes y roles -->
+          <div x-show="accesoInicial === 'equipo' || invitados.length > 0"
+               style="padding:14px;border:1px solid var(--color-borde);border-radius:var(--radio-sm);background:var(--color-superficie-2);margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:0.88rem;">Invitar integrantes y asignar rol</strong>
+              <button type="button" class="chip-rapido" @click="verMatriz = !verMatriz"
+                      x-text="verMatriz ? 'Ocultar permisos' : '¿Qué puede hacer cada rol?'"></button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 145px auto;gap:8px;align-items:center;">
+              <input type="email" x-model="nuevoCorreo" placeholder="companero@uagrm.edu.bo"
+                     @keydown.enter.prevent="agregarInvitado()"
+                     style="padding:9px 11px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.88rem;">
+              <select x-model="nuevoRol" aria-label="Rol del invitado"
+                      style="padding:9px 10px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.86rem;">
+                <option value="editor">Editor</option>
+                <option value="lector">Lector</option>
+              </select>
+              <button type="button" class="boton boton--secundario boton--sm" @click="agregarInvitado()">+ Agregar</button>
+            </div>
+            <p x-show="errorInvitado" x-text="errorInvitado" style="color:var(--color-error);font-size:0.8rem;margin-top:6px;"></p>
+
+            <!-- Lista de invitados agregados -->
+            <div x-show="invitados.length > 0" style="display:grid;gap:6px;margin-top:10px;">
+              <template x-for="(inv, idx) in invitados" :key="inv.correo">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-superficie);">
+                  <span style="font-size:0.84rem;word-break:break-all;" x-text="inv.correo"></span>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <select x-model="inv.rol" aria-label="Cambiar rol" style="padding:3px 7px;border-radius:6px;border:1px solid var(--color-borde);background:var(--color-superficie-2);color:var(--color-texto);font-size:0.78rem;">
+                      <option value="editor">Editor</option>
+                      <option value="lector">Lector</option>
+                    </select>
+                    <button type="button" class="boton boton--fantasma boton--xs" @click="quitarInvitado(idx)" style="color:var(--color-error);">×</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Enlace compartido y QR inicial opcional -->
+          <div style="padding:14px;border:1px solid var(--color-borde);border-radius:var(--radio-sm);background:var(--color-superficie-2);margin-bottom:14px;">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700;font-size:0.9rem;">
+              <input type="checkbox" x-model="generarQr">
+              <span>Generar enlace compartido y código QR al crear</span>
+            </label>
+            <div x-show="generarQr" x-cloak style="margin-top:12px;display:grid;gap:10px;">
+              <div class="rejilla-2" style="gap:8px;">
+                <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': tipoEnlace === 'unirse_colaboracion' }"
+                        @click="tipoEnlace = 'unirse_colaboracion'">
+                  <strong>Unirse al equipo</strong>
+                  <small>Quien escanee entra como colaborador con el rol elegido.</small>
+                </button>
+                <button type="button" class="opcion-tarjeta" :class="{ 'opcion-tarjeta--activa': tipoEnlace === 'solo_lectura' }"
+                        @click="tipoEnlace = 'solo_lectura'">
+                  <strong>Solo lectura pública</strong>
+                  <small>Vista directa sin login (ideal para revisión docente).</small>
+                </button>
+              </div>
+              <div class="rejilla-2" style="gap:10px;">
+                <div class="campo-grupo" style="margin-bottom:0;" x-show="tipoEnlace === 'unirse_colaboracion'">
+                  <label>Rol otorgado por el QR</label>
+                  <select x-model="rolEnlace">
+                    <option value="editor">Editor (edita y usa IA)</option>
+                    <option value="lector">Lector (solo consulta)</option>
+                  </select>
+                </div>
+                <div class="campo-grupo" style="margin-bottom:0;">
+                  <label>Vigencia (días)</label>
+                  <div class="chips-rapidos" style="margin-top:2px;">
+                    <template x-for="d in [1, 7, 14, 30]" :key="d">
+                      <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': diasEnlace === d }"
+                              @click="diasEnlace = d" x-text="d + (d === 1 ? ' día' : ' días')"></button>
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--color-texto-suave);cursor:pointer;">
+                <input type="checkbox" x-model="abrirEnAcceso">
+                <span>Mostrar el código QR inmediatamente después de crear</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Matriz de permisos por rol (colapsable) -->
+          <div x-show="verMatriz" x-cloak class="tabla-envoltura" style="margin-bottom:14px;padding:6px;">
+            <table class="matriz-permisos">
+              <thead>
+                <tr>
+                  <th>Permiso</th>
+                  {% for r in matriz_permisos %}
+                  <th>{{ r.etiqueta }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Ver lienzo, QA y exportar</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.ver_y_exportar %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.ver_y_exportar %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+                <tr><td>Modelar UML y usar IA / Voz</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.modelar_y_ia %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.modelar_y_ia %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+                <tr><td>Guardar y restaurar versiones</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.versiones %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.versiones %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+                <tr><td>Gestionar roles, invitar y QR</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.gestionar_acceso_qr %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.gestionar_acceso_qr %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+                <tr><td>Eliminar proyecto</td>{% for r in matriz_permisos %}<td class="{% if r.permisos.eliminar_proyecto %}perm-si{% else %}perm-no{% endif %}">{% if r.permisos.eliminar_proyecto %}✓{% else %}—{% endif %}</td>{% endfor %}</tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="modal-caja__acciones" style="margin-top:14px;justify-content:space-between;flex-wrap:wrap;">
+            <button type="button" class="boton boton--secundario" @click="paso = 1">← Volver al paso 1</button>
+            <button type="submit" class="boton" :disabled="enviando">
+              <span x-show="enviando" class="spinner" x-cloak></span>
+              <span x-text="enviando ? (modo === 'imagen' ? 'Analizando imagen con IA…' : 'Creando proyecto…') : (abrirEnAcceso && generarQr ? 'Crear y ver código QR' : 'Crear proyecto y abrir lienzo')">
+                Crear proyecto y abrir lienzo
+              </span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block app_contenido %}
+<div class="tarjeta-app" style="margin-bottom:20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
+  <form method="get" action="{% url 'diagramas:lista' %}" style="flex:1;min-width:240px;display:flex;gap:8px;align-items:center;">
+    <input type="hidden" name="filtro" value="{{ filtro }}">
+    <div style="position:relative;flex:1;">
+      <input type="search"
+             name="q"
+             value="{{ busqueda }}"
+             placeholder="Buscar proyectos por título o descripción…"
+             aria-label="Buscar diagramas"
+             hx-get="{% url 'diagramas:lista' %}?filtro={{ filtro }}"
+             hx-trigger="keyup changed delay:280ms, search"
+             hx-target="#rejilla-diagramas"
+             style="width:100%;padding:10px 14px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);">
+    </div>
+    <button class="boton boton--secundario boton--sm" type="submit">
+      {% include 'components/icono.html' with nombre='buscar' clase='icono--sm' %}
+      <span>Buscar</span>
+    </button>
+  </form>
+
+  <div style="display:flex;flex-wrap:wrap;gap:6px;" role="tablist" aria-label="Filtrar diagramas">
+    <a class="pestana {% if filtro == 'todos' %}pestana--activa{% endif %}" href="{% url 'diagramas:lista' %}?filtro=todos{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">Todos</a>
+    <a class="pestana {% if filtro == 'mios' %}pestana--activa{% endif %}" href="{% url 'diagramas:lista' %}?filtro=mios{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">Míos</a>
+    <a class="pestana {% if filtro == 'compartidos' %}pestana--activa{% endif %}" href="{% url 'diagramas:lista' %}?filtro=compartidos{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">Compartidos</a>
+    <a class="pestana {% if filtro == 'plantillas' %}pestana--activa{% endif %}" href="{% url 'diagramas:lista' %}?filtro=plantillas{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">Plantillas</a>
+  </div>
+</div>
+
+<div id="rejilla-diagramas">
+  {% include 'diagramas/parciales/rejilla_diagramas.html' %}
+</div>
+{% endblock %}

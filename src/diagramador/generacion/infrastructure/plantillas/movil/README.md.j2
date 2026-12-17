@@ -1,0 +1,25 @@
+# {{ plan.tema.nombre_app }} · App Flutter (Offline + Voz + ThemeV2)
+
+Generada automáticamente desde **Diagramador UML 2.5** y coordinada 1:1 con el backend Spring Boot (hash `{{ plan.canonical_hash }}`).
+
+## Cómo ejecutar
+
+```bash
+flutter create --platforms=android --project-name {{ plan.opciones.nombre_paquete_flutter }} .
+flutter pub get
+flutter test
+flutter run
+```
+
+Para generar APK de entrega:
+
+```bash
+flutter build apk --release
+```
+
+## Funcionalidades incluidas
+- **ThemeV2 Material 3** (preset `{{ plan.tema.preset }}`) con contraste WCAG auditado.
+- **Modo sin conexión** (`SqliteOfflineStore` + cola persistente de CREATE, UPDATE y DELETE con confirmación individual del servidor).
+- **Voz offline en español** mediante `speech_to_text` con reconocimiento en el dispositivo; instala el paquete de idioma español del sistema. Los valores dictados se revisan en el formulario antes de guardarse.
+- **URL del backend configurable** desde el engranaje o con `--dart-define=API_BASE_URL=http://10.0.2.2:8080/api`. En un teléfono físico usa la dirección del backend accesible desde el dispositivo.
+- El ZIP incluye el manifiesto Android con permiso de micrófono. El primer comando crea el resto del proyecto Android sin solicitar la opción `--overwrite`.

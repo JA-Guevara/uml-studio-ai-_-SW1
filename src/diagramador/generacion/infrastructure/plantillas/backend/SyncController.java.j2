@@ -1,0 +1,150 @@
+package {{ plan.opciones.paquete_java }}.controller;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+{% for ent in entidades_concretas %}import {{ plan.opciones.paquete_java }}.service.{{ ent.nombre }}Service;
+{% endfor %}
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Locale;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * Endpoint real de sincronización offline-first coordinado con la app Flutter generada.
+ * Persiste CREATE / UPDATE / DELETE en JPA por `syncId` y entrega cambios delta por `since`.
+ */
+@RestController
+@RequestMapping("/api/sync")
+@CrossOrigin(origins = "*")
+public class SyncController {
+
+    private final ObjectMapper mapper;
+{% for ent in entidades_concretas %}
+    private final {{ ent.nombre }}Service {{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service;
+{% endfor %}
+
+    public SyncController(
+        ObjectMapper objectMapper{% for ent in entidades_concretas %},
+        {{ ent.nombre }}Service {{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service{% endfor %}
+    ) {
+        this.mapper = objectMapper.copy()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+{% for ent in entidades_concretas %}
+        this.{{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service = {{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service;
+{% endfor %}
+    }
+
+    @GetMapping("/health")
+    public Map<String, Object> health() {
+        return Map.of(
+            "ok", true,
+            "servicio", "{{ plan.opciones.nombre_artefacto }}",
+            "hashPlan", "{{ plan.canonical_hash }}",
+            "servidorEn", Instant.now().toString()
+        );
+    }
+
+    @GetMapping
+    public Map<String, Object> cambiosDesde(@RequestParam(required = false) String since) {
+        Instant corte = (since == null || since.isBlank()) ? Instant.EPOCH : Instant.parse(since);
+        Map<String, Object> cambios = new LinkedHashMap<>();
+{% for ent in entidades_concretas %}
+        cambios.put("{{ ent.nombre }}", {{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service.listarModificadosDesde(corte));
+{% endfor %}
+        return Map.of(
+            "ok", true,
+            "desde", corte.toString(),
+            "cambios", cambios,
+            "servidorEn", Instant.now().toString()
+        );
+    }
+
+    @PostMapping
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> sincronizar(@RequestBody Map<String, Object> lote) {
+        Object operacionesObj = lote.getOrDefault("operaciones", List.of());
+        List<?> operaciones = operacionesObj instanceof List<?> lista ? lista : List.of();
+        List<Map<String, Object>> resultados = new ArrayList<>();
+        int exitosas = 0;
+
+        for (Object item : operaciones) {
+            if (!(item instanceof Map<?, ?> mapa)) {
+                continue;
+            }
+            Object queueId = mapa.get("queueId");
+            String syncId = mapa.get("syncId") != null ? String.valueOf(mapa.get("syncId")) : "";
+            String entidad = mapa.get("entidad") != null ? String.valueOf(mapa.get("entidad")).trim() : "";
+            String op = mapa.get("operacion") != null ? String.valueOf(mapa.get("operacion")).trim().toUpperCase(Locale.ROOT) : "";
+            Map<String, Object> payload = mapa.get("payload") instanceof Map<?, ?> p
+                ? (Map<String, Object>) p
+                : Map.of();
+
+            try {
+                if (syncId.isBlank() || syncId.length() > 64 || !List.of("CREATE", "UPDATE", "DELETE").contains(op)) {
+                    throw new IllegalArgumentException("syncId u operación inválidos");
+                }
+                Map<String, Object> res = new LinkedHashMap<>(despacharOperacion(entidad, op, syncId, payload));
+                res.put("queueId", queueId);
+                resultados.add(res);
+                if (!"ERROR".equals(res.get("estado"))) {
+                    exitosas++;
+                }
+            } catch (Exception ex) {
+                Map<String, Object> error = new LinkedHashMap<>(Map.of(
+                    "syncId", syncId,
+                    "entidad", entidad,
+                    "estado", "ERROR",
+                    "detalle", "No se pudo aplicar la operación: " + ex.getClass().getSimpleName()
+                ));
+                error.put("queueId", queueId);
+                resultados.add(error);
+            }
+        }
+        return Map.of(
+            "ok", exitosas == resultados.size(),
+            "procesadas", exitosas,
+            "total", resultados.size(),
+            "resultados", resultados,
+            "sincronizadoEn", Instant.now().toString()
+        );
+    }
+
+    private Map<String, Object> despacharOperacion(
+        String entidad,
+        String operacion,
+        String syncId,
+        Map<String, Object> payload
+    ) {
+        String clave = entidad.toLowerCase(Locale.ROOT);
+        switch (clave) {
+{% for ent in entidades_concretas %}
+{% if ent.nombre | lower != ent.nombre_snake %}
+            case "{{ ent.nombre | lower }}":
+{% endif %}
+            case "{{ ent.nombre_snake }}": {
+                if ("DELETE".equals(operacion)) {
+                    {{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service.sincronizarEliminar(syncId);
+                    return Map.of("syncId", syncId, "entidad", "{{ ent.nombre }}", "estado", "ELIMINADO");
+                }
+                var guardado = {{ ent.nombre[0]|lower }}{{ ent.nombre[1:] }}Service.sincronizarUpsert(syncId, operacion, payload, mapper);
+                return Map.of(
+                    "syncId", syncId,
+                    "id", String.valueOf(guardado.get{{ ent.nombre_pk[0]|upper }}{{ ent.nombre_pk[1:] }}()),
+                    "entidad", "{{ ent.nombre }}",
+                    "estado", "SINCRONIZADO"
+                );
+            }
+{% endfor %}
+            default:
+                return Map.of(
+                    "syncId", syncId,
+                    "entidad", entidad,
+                    "estado", "ERROR",
+                    "detalle", "Entidad no registrada en SyncController: " + entidad
+                );
+        }
+    }
+}

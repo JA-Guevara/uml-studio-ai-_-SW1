@@ -1,0 +1,21 @@
+# {{ plan.titulo }} · Backend Spring Boot 3
+
+Generado automáticamente desde **Diagramador UML 2.5** (hash de plan `{{ plan.canonical_hash }}`).
+
+## Inicio rápido
+
+1. Con H2 en memoria (sin configurar BD externa):
+   ```bash
+   mvn spring-boot:run
+   ```
+2. Con PostgreSQL y Docker Compose:
+   ```bash
+   docker compose up
+   ```
+3. Documentación OpenAPI / Swagger UI: `http://localhost:{{ plan.opciones.puerto_servidor }}/swagger-ui.html`
+4. Pruebas listas: importa `postman_collection.json` en Postman o ejecuta `requests.http`.
+
+## Entidades generadas ({{ plan.entidades | length }})
+{% for entidad in plan.entidades %}
+- `{{ entidad.nombre }}` → `{{ entidad.ruta_api }}`{% if entidad.superclase %} (hereda de `{{ entidad.superclase }}`){% endif %}
+{% endfor %}

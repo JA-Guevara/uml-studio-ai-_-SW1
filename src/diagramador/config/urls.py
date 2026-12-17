@@ -1,4 +1,6 @@
+from django.conf import settings
 from django.contrib import admin
+from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 
 urlpatterns = [
@@ -12,3 +14,6 @@ urlpatterns = [
     path("generacion/", include("diagramador.generacion.urls")),
     path("bitacora/", include("diagramador.bitacora.urls")),
 ]
+
+if settings.DEBUG:
+    urlpatterns += staticfiles_urlpatterns()

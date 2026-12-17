@@ -1,0 +1,84 @@
+package {{ plan.opciones.paquete_java }}.dto;
+
+import {{ plan.opciones.paquete_java }}.model.*;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public class {{ entidad.nombre }}Dto {
+
+    private {{ entidad.tipo_pk_java }} {{ entidad.nombre_pk }};
+    private String syncId;
+    private Instant updatedAt;
+    private boolean deleted;
+{% for atr in entidad.campos_requeridos_dto %}
+{% for val in atr.validaciones_java %}
+    {{ val }}
+{% endfor %}
+    private {{ atr.tipo_java }} {{ atr.nombre_camel }};
+{% endfor %}
+{% for rel in entidad.relaciones %}
+{% if rel.cardinalidad in ['ManyToOne', 'OneToOne'] %}
+    private {{ rel.tipo_pk_destino }} {{ rel.campo_java }}Id;
+{% elif rel.cardinalidad == 'ManyToMany' %}
+    private List<{{ rel.tipo_pk_destino }}> {{ rel.campo_java }}Ids = new ArrayList<>();
+{% endif %}
+{% endfor %}
+
+    public {{ entidad.tipo_pk_java }} get{{ entidad.nombre_pk[0]|upper }}{{ entidad.nombre_pk[1:] }}() {
+        return this.{{ entidad.nombre_pk }};
+    }
+
+    public void set{{ entidad.nombre_pk[0]|upper }}{{ entidad.nombre_pk[1:] }}({{ entidad.tipo_pk_java }} valor) {
+        this.{{ entidad.nombre_pk }} = valor;
+    }
+
+    public String getSyncId() {
+        return this.syncId;
+    }
+
+    public void setSyncId(String syncId) {
+        this.syncId = syncId;
+    }
+
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public boolean isDeleted() { return deleted; }
+    public void setDeleted(boolean deleted) { this.deleted = deleted; }
+{% for atr in entidad.campos_requeridos_dto %}
+
+    public {{ atr.tipo_java }} get{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}() {
+        return this.{{ atr.nombre_camel }};
+    }
+
+    public void set{{ atr.nombre_camel[0]|upper }}{{ atr.nombre_camel[1:] }}({{ atr.tipo_java }} valor) {
+        this.{{ atr.nombre_camel }} = valor;
+    }
+{% endfor %}
+{% for rel in entidad.relaciones %}
+{% if rel.cardinalidad in ['ManyToOne', 'OneToOne'] %}
+
+    public {{ rel.tipo_pk_destino }} get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Id() {
+        return this.{{ rel.campo_java }}Id;
+    }
+
+    public void set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Id({{ rel.tipo_pk_destino }} valor) {
+        this.{{ rel.campo_java }}Id = valor;
+    }
+{% elif rel.cardinalidad == 'ManyToMany' %}
+
+    public List<{{ rel.tipo_pk_destino }}> get{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Ids() {
+        return this.{{ rel.campo_java }}Ids;
+    }
+
+    public void set{{ rel.campo_java[0]|upper }}{{ rel.campo_java[1:] }}Ids(List<{{ rel.tipo_pk_destino }}> valor) {
+        this.{{ rel.campo_java }}Ids = valor == null ? new ArrayList<>() : valor;
+    }
+{% endif %}
+{% endfor %}
+}

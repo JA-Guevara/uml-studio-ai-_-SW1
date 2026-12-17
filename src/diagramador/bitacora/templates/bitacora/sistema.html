@@ -1,0 +1,112 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Bitácora del sistema · Diagramador UML{% endblock %}
+
+{% block app_contenido %}
+<div class="cabecera-pagina">
+  <div>
+    <span class="etiqueta">Auditoría del sistema</span>
+    <h1>Bitácora de actividad del sistema</h1>
+    <p class="cabecera-pagina__subtitulo">
+      Registro cronológico de eventos (ediciones, IA, XMI, permisos y generación) de tus proyectos.
+      Para instantáneas y comparación de modelos, entra a <strong>Versiones</strong> dentro de cada proyecto.
+    </p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    {% if es_admin %}
+      <span class="pildora pildora--primario">Vista global de administrador</span>
+    {% endif %}
+    <a class="boton boton--secundario" href="{% url 'diagramas:lista' %}">Ir a Mis proyectos</a>
+  </div>
+</div>
+
+{% if aportes %}
+<section class="tarjeta-app" style="margin-bottom:18px;">
+  <h2 style="font-size:1rem;margin-bottom:12px;">Actividad por participante</h2>
+  <div class="rejilla-tarjetas">
+    {% for ap in aportes %}
+    <article style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong>{{ ap.nombre }}</strong>
+        <span class="pildora pildora--primario">{{ ap.total_cambios }} eventos</span>
+      </div>
+      <ul style="margin:0;padding-left:16px;font-size:0.8rem;color:var(--color-texto-suave);">
+        {% for acc in ap.ultimas_acciones %}
+        <li>{{ acc }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="tarjeta-app">
+  <form method="get" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px;">
+    <div class="campo-grupo" style="margin-bottom:0;min-width:210px;">
+      <label for="f-diag">Proyecto</label>
+      <select id="f-diag" name="diagrama">
+        <option value="">Todos los proyectos</option>
+        {% for d in diagramas %}
+        <option value="{{ d.id }}" {% if filtro_diagrama == d.id %}selected{% endif %}>{{ d.titulo }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo-grupo" style="margin-bottom:0;min-width:190px;">
+      <label for="f-origen">Origen</label>
+      <select id="f-origen" name="origen">
+        <option value="">Todos los orígenes</option>
+        <option value="ui" {% if filtro_origen == 'ui' %}selected{% endif %}>Edición manual (UI)</option>
+        <option value="ia" {% if filtro_origen == 'ia' %}selected{% endif %}>Asistente IA</option>
+        <option value="xmi" {% if filtro_origen == 'xmi' %}selected{% endif %}>Intercambio XMI</option>
+        <option value="colaboracion" {% if filtro_origen == 'colaboracion' %}selected{% endif %}>Colaboración y accesos</option>
+        <option value="generacion" {% if filtro_origen == 'generacion' %}selected{% endif %}>Generación de código</option>
+      </select>
+    </div>
+    <button type="submit" class="boton boton--secundario boton--sm">Filtrar</button>
+    {% if filtro_diagrama or filtro_origen %}
+    <a class="boton boton--fantasma boton--sm" href="{% url 'bitacora:sistema' %}">Limpiar</a>
+    {% endif %}
+  </form>
+
+  {% if eventos %}
+  <div class="tabla-envoltura">
+    <table class="tabla-datos">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Proyecto</th>
+          <th>Participante</th>
+          <th>Origen</th>
+          <th>Acción</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in eventos %}
+        <tr>
+          <td style="white-space:nowrap;font-family:var(--fuente-mono);font-size:0.8rem;">{{ ev.fecha_iso|slice:":10" }} {{ ev.fecha_iso|slice:"11:19" }}</td>
+          <td>
+            {% if ev.diagrama_slug %}
+              <a href="{% url 'diagramas:lienzo' slug=ev.diagrama_slug %}"><strong>{{ ev.diagrama_titulo }}</strong></a>
+            {% else %}
+              <strong>{{ ev.diagrama_titulo }}</strong>
+            {% endif %}
+          </td>
+          <td>{{ ev.autor_nombre }}</td>
+          <td><span class="pildora">{{ ev.origen|upper }}</span></td>
+          <td>{{ ev.accion_etiqueta }}</td>
+          <td>{{ ev.resumen }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="estado-vacio" style="padding:32px 16px;">
+    <strong>Aún no hay eventos registrados con este filtro</strong>
+    <p style="font-size:0.86rem;">Cada creación, edición, invitación, importación XMI o generación quedará auditada aquí.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

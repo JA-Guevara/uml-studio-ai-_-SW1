@@ -1,0 +1,121 @@
+{% if diagramas %}
+  <div class="rejilla-tarjetas">
+    {% for d in diagramas %}
+      <article class="tarjeta-app tarjeta-app--interactiva"
+               style="display:flex;flex-direction:column;gap:14px;"
+               x-data="{ menuAbierto: false, renombrando: false }">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div style="min-width:0;flex:1;">
+            <a href="{% url 'diagramas:lienzo' slug=d.slug %}" style="text-decoration:none;color:var(--color-texto);">
+              <h2 style="font-size:1.1rem;word-break:break-word;">{{ d.titulo }}</h2>
+            </a>
+            <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-top:4px;">
+              {{ d.descripcion|default:"Diagrama de clases UML 2.5"|truncatechars:95 }}
+            </p>
+          </div>
+          <span class="pildora {% if d.rol == 'propietario' %}pildora--primario{% elif d.rol == 'editor' %}pildora--exito{% else %}pildora--info{% endif %}">
+            {{ d.rol|title }}
+          </span>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="pildora">{{ d.total_clases }} clases</span>
+          <span class="pildora">{{ d.total_relaciones }} relaciones</span>
+          <span class="pildora">{{ d.total_versiones }} vers. · rev. {{ d.revision }}</span>
+          {% if d.es_plantilla %}<span class="pildora pildora--ia">Plantilla</span>{% endif %}
+        </div>
+
+        <div style="font-size:0.8rem;color:var(--color-texto-suave);">
+          Propietario: <strong>{{ d.propietario_nombre }}</strong> · Actualizado {{ d.fecha_actualizacion|date:"d/m/Y H:i" }}
+        </div>
+
+        <!-- Edición rápida de nombre -->
+        <form x-show="renombrando" x-cloak method="post" action="{% url 'diagramas:renombrar' diagrama_id=d.id %}"
+              style="display:grid;gap:6px;padding:10px;border:1px solid var(--color-primario);border-radius:10px;background:var(--color-superficie-2);">
+          {% csrf_token %}
+          <input type="text" name="titulo" value="{{ d.titulo }}" required minlength="2" maxlength="150"
+                 style="padding:7px 10px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.86rem;">
+          <input type="text" name="descripcion" value="{{ d.descripcion }}" maxlength="500" placeholder="Descripción opcional"
+                 style="padding:7px 10px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.82rem;">
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="boton boton--secundario boton--xs" @click="renombrando = false">Cancelar</button>
+            <button type="submit" class="boton boton--xs">Guardar</button>
+          </div>
+        </form>
+
+        <!-- Acciones claras y ordenadas por proyecto -->
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;padding-top:10px;border-top:1px solid var(--color-borde);">
+          <a class="boton boton--sm" href="{% url 'diagramas:lienzo' slug=d.slug %}">
+            {% include 'components/icono.html' with nombre='clases' clase='icono--sm' %}
+            <span>Abrir</span>
+          </a>
+          <a class="boton boton--secundario boton--sm" href="{% url 'colaboracion:colaboradores' diagrama_id=d.id %}" title="Gestionar quién puede ver/editar, invitar y código QR">
+            {% include 'components/icono.html' with nombre='equipo' clase='icono--sm' %}
+            <span>Acceso y QR</span>
+          </a>
+          <a class="boton boton--secundario boton--sm" href="{% url 'diagramas:versiones' diagrama_id=d.id %}" title="Control de versiones del proyecto">
+            {% include 'components/icono.html' with nombre='version' clase='icono--sm' %}
+            <span>v{{ d.total_versiones }}</span>
+          </a>
+          <a class="boton boton--secundario boton--sm" href="{% url 'generacion:panel_generacion' diagrama_id=d.id %}" title="Generar Spring Boot y Flutter">
+            {% include 'components/icono.html' with nombre='codigo' clase='icono--sm' %}
+            <span>Código</span>
+          </a>
+
+          <!-- Menú contextual del proyecto (QR, Renombrar, Duplicar, Plantilla, Eliminar) -->
+          <div class="menu-desplegable" style="margin-left:auto;" @click.outside="menuAbierto = false">
+            <button type="button" class="boton boton--secundario boton--sm boton--icono" @click="menuAbierto = !menuAbierto" aria-label="Más opciones del proyecto" title="Más opciones">
+              ⋯
+            </button>
+            <div class="menu-desplegable__panel" x-show="menuAbierto" x-transition.origin.top.right x-cloak role="menu" style="min-width:215px;">
+              <a class="menu-desplegable__item" role="menuitem" href="{% url 'colaboracion:colaboradores' diagrama_id=d.id %}?tab=qr">
+                {% include 'components/icono.html' with nombre='qr' clase='icono--sm' %}
+                <span>Código QR y enlace</span>
+              </a>
+              {% if d.rol != 'lector' %}
+              <button type="button" class="menu-desplegable__item" role="menuitem" @click="menuAbierto = false; renombrando = !renombrando">
+                {% include 'components/icono.html' with nombre='editar' clase='icono--sm' %}
+                <span>Renombrar proyecto</span>
+              </button>
+              {% endif %}
+              <form method="post" action="{% url 'diagramas:duplicar' diagrama_id=d.id %}">
+                {% csrf_token %}
+                <button class="menu-desplegable__item" role="menuitem" type="submit">
+                  {% include 'components/icono.html' with nombre='copiar' clase='icono--sm' %}
+                  <span>Duplicar proyecto</span>
+                </button>
+              </form>
+              {% if d.es_propietario %}
+              <form method="post" action="{% url 'diagramas:alternar_plantilla' diagrama_id=d.id %}">
+                {% csrf_token %}
+                <button class="menu-desplegable__item" role="menuitem" type="submit">
+                  {% include 'components/icono.html' with nombre='diagrama' clase='icono--sm' %}
+                  <span>{% if d.es_plantilla %}Quitar de plantillas{% else %}Marcar como plantilla{% endif %}</span>
+                </button>
+              </form>
+              <div class="menu-desplegable__sep"></div>
+              <form method="post"
+                    action="{% url 'diagramas:eliminar' diagrama_id=d.id %}"
+                    data-confirmar="El proyecto «{{ d.titulo }}» dejará de aparecer en tu espacio de trabajo."
+                    data-confirmar-titulo="¿Eliminar proyecto?"
+                    data-confirmar-boton="Eliminar">
+                {% csrf_token %}
+                <button class="menu-desplegable__item" role="menuitem" type="submit" style="color:var(--color-error);">
+                  {% include 'components/icono.html' with nombre='basura' clase='icono--sm' %}
+                  <span>Eliminar proyecto</span>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="estado-vacio">
+    {% include 'components/icono.html' with nombre='clases' clase='icono--lg' %}
+    <h2>No se encontraron proyectos</h2>
+    <p>Crea tu primer proyecto UML 2.5 con «Nuevo proyecto» desde plantilla, foto/cámara, XMI o IA.</p>
+  </div>
+{% endif %}
