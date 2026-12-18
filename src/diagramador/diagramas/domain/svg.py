@@ -1,6 +1,7 @@
 """Renderizador vectorial SVG puro para modelos UML 2.5 (sin dependencias Django)."""
 from __future__ import annotations
 
+import math
 from html import escape
 
 from diagramador.diagramas.domain.modelo_uml import ClaseUML, ModeloUML
@@ -13,6 +14,84 @@ def _calcular_alto_clase(c: ClaseUML) -> float:
     atrs = max(1, len(c.atributos)) * 17
     mets = max(1, len(c.metodos)) * 17
     return max(110.0, cab + atrs + mets + 28)
+
+
+def _punto_en_borde(
+    caja: tuple[float, float, float, float],
+    dx: float,
+    dy: float,
+) -> tuple[float, float]:
+    """Intersección del rayo desde el centro de la caja hacia (dx, dy) con su borde."""
+    x, y, w, h = caja
+    cx, cy = x + w / 2, y + h / 2
+    sx = (w / 2) / abs(dx) if dx != 0 else float("inf")
+    sy = (h / 2) / abs(dy) if dy != 0 else float("inf")
+    escala = min(sx, sy)
+    return cx + dx * escala, cy + dy * escala
+
+
+def _terminaciones_relacion_svg(
+    tipo: str,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+) -> tuple[tuple[float, float], tuple[float, float], list[str]]:
+    """Dibuja terminaciones UML como polígonos/rutas explícitas (compatible con navegadores y flutter_svg)."""
+    dx, dy = x2 - x1, y2 - y1
+    dist = math.hypot(dx, dy)
+    if dist < 2:
+        return (x1, y1), (x2, y2), []
+    ux, uy = dx / dist, dy / dist
+    nx, ny = -uy, ux
+    ini = (x1, y1)
+    fin = (x2, y2)
+    figuras: list[str] = []
+
+    if tipo in {"agregacion", "composicion"}:
+        largo = min(18.0, dist / 2)
+        medio = largo / 2
+        ancho = 5.5
+        mx, my = x1 + ux * medio, y1 + uy * medio
+        px, py = x1 + ux * largo, y1 + uy * largo
+        relleno = "#1e293b" if tipo == "composicion" else "#ffffff"
+        puntos = (
+            f"{x1:.1f},{y1:.1f} "
+            f"{mx + nx * ancho:.1f},{my + ny * ancho:.1f} "
+            f"{px:.1f},{py:.1f} "
+            f"{mx - nx * ancho:.1f},{my - ny * ancho:.1f}"
+        )
+        figuras.append(
+            f'<polygon points="{puntos}" fill="{relleno}" stroke="#1e293b" stroke-width="1.4"/>'
+        )
+        ini = (px, py)
+    elif tipo in {"herencia", "realizacion"}:
+        largo = min(13.0, dist / 2)
+        ancho = 7.0
+        bx, by = x2 - ux * largo, y2 - uy * largo
+        puntos = (
+            f"{x2:.1f},{y2:.1f} "
+            f"{bx + nx * ancho:.1f},{by + ny * ancho:.1f} "
+            f"{bx - nx * ancho:.1f},{by - ny * ancho:.1f}"
+        )
+        figuras.append(
+            f'<polygon points="{puntos}" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>'
+        )
+        fin = (bx, by)
+    elif tipo in {"dirigida", "dependencia"}:
+        largo = min(11.0, dist / 2)
+        ancho = 5.5
+        bx, by = x2 - ux * largo, y2 - uy * largo
+        d = (
+            f"M {bx + nx * ancho:.1f},{by + ny * ancho:.1f} "
+            f"L {x2:.1f},{y2:.1f} "
+            f"L {bx - nx * ancho:.1f},{by - ny * ancho:.1f}"
+        )
+        figuras.append(
+            f'<path d="{d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round"/>'
+        )
+
+    return ini, fin, figuras
 
 
 def renderizar_svg_uml(modelo: ModeloUML, titulo: str = "Diagrama UML") -> str:
@@ -33,16 +112,6 @@ def renderizar_svg_uml(modelo: ModeloUML, titulo: str = "Diagrama UML") -> str:
     partes = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{int(max_x)}" height="{int(max_y)}" '
         f'viewBox="0 0 {int(max_x)} {int(max_y)}">',
-        "<defs>",
-        '<marker id="tri-blanco" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto">'
-        '<path d="M1,1 L13,7 L1,13 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/></marker>',
-        '<marker id="flecha-abierta" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto">'
-        '<path d="M1,1 L11,6 L1,11" fill="none" stroke="#1e293b" stroke-width="1.6"/></marker>',
-        '<marker id="rombo-blanco" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="14" markerHeight="10" orient="auto">'
-        '<path d="M1,6 L8,1 L15,6 L8,11 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.4"/></marker>',
-        '<marker id="rombo-negro" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="14" markerHeight="10" orient="auto">'
-        '<path d="M1,6 L8,1 L15,6 L8,11 Z" fill="#1e293b" stroke="#1e293b" stroke-width="1.4"/></marker>',
-        "</defs>",
         '<rect width="100%" height="100%" fill="#f8fafc"/>',
         f'<text x="20" y="28" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">{escape(titulo)}</text>',
     ]
@@ -50,41 +119,62 @@ def renderizar_svg_uml(modelo: ModeloUML, titulo: str = "Diagrama UML") -> str:
     for r in modelo.relaciones:
         if r.origen_id not in cajas or r.destino_id not in cajas:
             continue
-        x1, y1, w1, h1 = cajas[r.origen_id]
-        x2, y2, w2, h2 = cajas[r.destino_id]
-        cx1, cy1 = x1 + w1 / 2, y1 + h1 / 2
-        cx2, cy2 = x2 + w2 / 2, y2 + h2 / 2
-
+        caja_o = cajas[r.origen_id]
+        caja_d = cajas[r.destino_id]
         dash = ' stroke-dasharray="6,4"' if r.tipo in {"dependencia", "realizacion"} else ""
-        m_end = ""
-        m_start = ""
-        if r.tipo in {"herencia", "realizacion"}:
-            m_end = ' marker-end="url(#tri-blanco)"'
-        elif r.tipo in {"dirigida", "dependencia"}:
-            m_end = ' marker-end="url(#flecha-abierta)"'
-        elif r.tipo == "agregacion":
-            m_start = ' marker-start="url(#rombo-blanco)"'
-        elif r.tipo == "composicion":
-            m_start = ' marker-start="url(#rombo-negro)"'
+
+        if r.origen_id == r.destino_id:
+            x, y, w, h = caja_o
+            sx, sy = x + w, y + h * 0.3
+            ex, ey = x + w * 0.72, y + h
+            lx, ly = x + w + 34, y + h + 28
+            partes.append(
+                f'<path d="M {sx:.1f},{sy:.1f} L {lx:.1f},{sy:.1f} L {lx:.1f},{ly:.1f} '
+                f'L {ex:.1f},{ly:.1f} L {ex:.1f},{ey:.1f}" fill="none" stroke="#1e293b" stroke-width="1.6"{dash}/>'
+            )
+            _, _, figuras = _terminaciones_relacion_svg(r.tipo, ex, ly, ex, ey)
+            partes.extend(figuras)
+            mx, my = lx, (sy + ly) / 2
+            if r.etiqueta:
+                partes.append(
+                    f'<text x="{mx + 6:.1f}" y="{my:.1f}" font-family="Segoe UI, Arial, sans-serif" '
+                    f'font-size="11" fill="#334155">{escape(r.etiqueta)}</text>'
+                )
+            continue
+
+        cx1, cy1 = caja_o[0] + caja_o[2] / 2, caja_o[1] + caja_o[3] / 2
+        cx2, cy2 = caja_d[0] + caja_d[2] / 2, caja_d[1] + caja_d[3] / 2
+        dx, dy = cx2 - cx1, cy2 - cy1
+        if math.hypot(dx, dy) < 1:
+            continue
+
+        p1x, p1y = _punto_en_borde(caja_o, dx, dy)
+        p2x, p2y = _punto_en_borde(caja_d, -dx, -dy)
+        (lx1, ly1), (lx2, ly2), figuras = _terminaciones_relacion_svg(r.tipo, p1x, p1y, p2x, p2y)
 
         partes.append(
-            f'<line x1="{cx1:.1f}" y1="{cy1:.1f}" x2="{cx2:.1f}" y2="{cy2:.1f}" '
-            f'stroke="#1e293b" stroke-width="1.6"{dash}{m_start}{m_end}/>'
+            f'<line x1="{lx1:.1f}" y1="{ly1:.1f}" x2="{lx2:.1f}" y2="{ly2:.1f}" '
+            f'stroke="#1e293b" stroke-width="1.6"{dash}/>'
         )
-        mx, my = (cx1 + cx2) / 2, (cy1 + cy2) / 2
+        partes.extend(figuras)
+
+        mx, my = (p1x + p2x) / 2, (p1y + p2y) / 2
+        bdist = max(1.0, math.hypot(p2x - p1x, p2y - p1y))
+        ux, uy = (p2x - p1x) / bdist, (p2y - p1y) / bdist
         if r.etiqueta:
             partes.append(
                 f'<text x="{mx:.1f}" y="{my - 6:.1f}" text-anchor="middle" '
                 f'font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#334155">{escape(r.etiqueta)}</text>'
             )
+        desp = min(22.0, bdist * 0.25)
         if r.multiplicidad_origen:
             partes.append(
-                f'<text x="{cx1 + (cx2 - cx1) * 0.2:.1f}" y="{cy1 + (cy2 - cy1) * 0.2 - 6:.1f}" '
+                f'<text x="{p1x + ux * desp:.1f}" y="{p1y + uy * desp - 6:.1f}" text-anchor="middle" '
                 f'font-family="Consolas, monospace" font-size="11" fill="#0f172a">{escape(r.multiplicidad_origen)}</text>'
             )
         if r.multiplicidad_destino:
             partes.append(
-                f'<text x="{cx1 + (cx2 - cx1) * 0.8:.1f}" y="{cy1 + (cy2 - cy1) * 0.8 - 6:.1f}" '
+                f'<text x="{p2x - ux * desp:.1f}" y="{p2y - uy * desp - 6:.1f}" text-anchor="middle" '
                 f'font-family="Consolas, monospace" font-size="11" fill="#0f172a">{escape(r.multiplicidad_destino)}</text>'
             )
         if r.clase_asociativa_id and r.clase_asociativa_id in cajas:

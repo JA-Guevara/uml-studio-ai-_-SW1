@@ -160,27 +160,27 @@
           <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:var(--color-primario-hover);">
             {{ telemetria_ia.local_ollama }} <small style="font-size:0.85rem;font-weight:600;">({{ telemetria_ia.pct_local }}%)</small>
           </div>
-          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden;">
+          <div style="height:6px;border-radius:99px;background:var(--color-borde);margin-top:8px;overflow:hidden;">
             <div style="height:100%;background:#10b981;width:{{ telemetria_ia.pct_local }}%;"></div>
           </div>
         </div>
 
         <div style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);">
           <span class="etiqueta">IA Nube (Gemini)</span>
-          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:#38bdf8;">
+          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:#0284c7;">
             {{ telemetria_ia.nube_gemini }} <small style="font-size:0.85rem;font-weight:600;">({{ telemetria_ia.pct_nube }}%)</small>
           </div>
-          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden;">
-            <div style="height:100%;background:#38bdf8;width:{{ telemetria_ia.pct_nube }}%;"></div>
+          <div style="height:6px;border-radius:99px;background:var(--color-borde);margin-top:8px;overflow:hidden;">
+            <div style="height:100%;background:#0ea5e9;width:{{ telemetria_ia.pct_nube }}%;"></div>
           </div>
         </div>
 
         <div style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);">
           <span class="etiqueta">Cobertura pgvector nativa</span>
-          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:{% if telemetria_ia.pct_vector == 100 %}#10b981{% else %}#f59e0b{% endif %};">
+          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:{% if telemetria_ia.pct_vector == 100 %}#059669{% else %}#d97706{% endif %};">
             {{ telemetria_ia.con_vector_nativo }}/{{ telemetria_ia.total_docs }} <small style="font-size:0.85rem;font-weight:600;">({{ telemetria_ia.pct_vector }}%)</small>
           </div>
-          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden;">
+          <div style="height:6px;border-radius:99px;background:var(--color-borde);margin-top:8px;overflow:hidden;">
             <div style="height:100%;background:{% if telemetria_ia.pct_vector == 100 %}#10b981{% else %}#f59e0b{% endif %};width:{{ telemetria_ia.pct_vector }}%;"></div>
           </div>
         </div>

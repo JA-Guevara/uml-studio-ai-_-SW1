@@ -1308,6 +1308,12 @@
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
 }
+:root[data-theme="light"] .lienzo-aviso-ia {
+  border-color: rgba(5, 150, 105, 0.72);
+  background: rgba(236, 253, 245, 0.96);
+  color: #065f46;
+  box-shadow: 0 8px 22px rgba(5, 150, 105, 0.16);
+}
 .uml-nodo--fantasma-ia {
   pointer-events: none;
   border: 2px dashed #34d399 !important;
@@ -1315,6 +1321,11 @@
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18), 0 12px 28px rgba(0, 0, 0, 0.4) !important;
   opacity: 0.92;
   animation: pulsoFantasmaIa 1.9s ease-in-out infinite;
+}
+:root[data-theme="light"] .uml-nodo--fantasma-ia {
+  border-color: #059669 !important;
+  background: linear-gradient(175deg, rgba(16, 185, 129, 0.14) 0%, rgba(236, 253, 245, 0.94) 100%) !important;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16), 0 10px 24px rgba(5, 150, 105, 0.14) !important;
 }
 .uml-nodo--ia-mod {
   border: 2px dashed #f59e0b !important;
@@ -1341,6 +1352,10 @@
 .uml-nodo__badge-ia--nueva {
   background: #10b981;
   color: #03150e;
+}
+:root[data-theme="light"] .uml-nodo__badge-ia--nueva {
+  background: #059669;
+  color: #ffffff;
 }
 .uml-nodo__badge-ia--del {
   background: #ef4444;

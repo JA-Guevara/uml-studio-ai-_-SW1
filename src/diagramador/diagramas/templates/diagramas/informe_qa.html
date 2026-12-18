@@ -1,13 +1,24 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="{% static 'inicio/img/favicon.svg' %}">
+  <script>
+    (function(){
+      var t = localStorage.getItem('diagramador_tema') || 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <title>Informe Técnico QA · {{ diagrama.titulo }} · UML Studio AI</title>
   <style>
     :root {
       --bg: #07110d;
+      --top-bg: rgba(7, 17, 13, 0.92);
       --card: #0d1d17;
+      --kpi-bg: rgba(255, 255, 255, 0.025);
+      --svg-bg: #08120e;
       --border: #1d3a2f;
       --ink: #ecf7f2;
       --muted: #9ab8ab;
@@ -15,6 +26,20 @@
       --warn: #f59e0b;
       --err: #ef4444;
       --info: #38bdf8;
+    }
+    :root[data-theme="light"] {
+      --bg: #f1f7f4;
+      --top-bg: rgba(255, 255, 255, 0.94);
+      --card: #ffffff;
+      --kpi-bg: #f6fbf8;
+      --svg-bg: #ffffff;
+      --border: #cfe2d8;
+      --ink: #0f241c;
+      --muted: #4b685c;
+      --accent: #059669;
+      --warn: #b45309;
+      --err: #dc2626;
+      --info: #0284c7;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,7 +53,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(7, 17, 13, 0.92);
+      background: var(--top-bg);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
       padding: 12px 24px;
@@ -54,7 +79,7 @@
     }
     .btn--primario {
       background: var(--accent);
-      color: #03150e;
+      color: #ffffff;
       border-color: var(--accent);
     }
     .hoja {
@@ -100,7 +125,7 @@
       margin-top: 16px;
     }
     .kpi {
-      background: rgba(255, 255, 255, 0.025);
+      background: var(--kpi-bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px 14px;
@@ -108,7 +133,7 @@
     .kpi__label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; }
     .kpi__valor { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
     .lienzo-svg {
-      background: #08120e;
+      background: var(--svg-bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
@@ -118,7 +143,7 @@
     .lienzo-svg svg { max-width: 100%; height: auto; }
     .hallazgo {
       border-left: 4px solid var(--info);
-      background: rgba(255, 255, 255, 0.02);
+      background: var(--kpi-bg);
       border-radius: 0 8px 8px 0;
       padding: 10px 14px;
       margin-bottom: 10px;
