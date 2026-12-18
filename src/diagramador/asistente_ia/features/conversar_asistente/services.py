@@ -11,6 +11,7 @@ from diagramador.asistente_ia import contenedor
 from diagramador.asistente_ia.domain.contratos import ContextoConversacionIA, ResultadoIA
 from diagramador.asistente_ia.domain.errores import ErrorAsistenteIA, PermisoIADenegado
 from diagramador.asistente_ia.domain.politica_acciones import (
+    depurar_atributos_redundantes,
     evaluar_riesgo_acciones,
     filtrar_y_validar_acciones,
 )
@@ -20,7 +21,10 @@ from diagramador.asistente_ia.infrastructure.models import (
     MensajeAsistente,
     SolicitudAccionIA,
 )
-from diagramador.asistente_ia.infrastructure.rag import consultar_rag
+from diagramador.asistente_ia.infrastructure.rag import (
+    consultar_rag,
+    obtener_o_actualizar_contexto_diagrama,
+)
 from diagramador.autenticacion import api as auth_api
 from diagramador.bitacora import api as bitacora_api
 from diagramador.colaboracion import api as colaboracion_api
@@ -197,6 +201,10 @@ def conversar(
 
     modelo = diagramas_api.obtener_modelo(diagrama_id)
     validacion = diagramas_api.validar_modelo_actual(diagrama_id)
+    revision_actual = int(resumen.get("revision") or 1)
+    contexto_guardado = obtener_o_actualizar_contexto_diagrama(
+        str(diagrama_id), resumen["titulo"], revision_actual, modelo, validacion=validacion
+    )
     actividad = bitacora_api.actividad_reciente_diagrama(diagrama_id, limite=30)
     saludo = clasificar_intencion(pregunta) == "saludo"
     fragmentos_rag = [] if saludo else consultar_rag(pregunta, diagrama_id=str(diagrama_id), top_k=3)
@@ -213,6 +221,8 @@ def conversar(
         usuario_nombre=getattr(usuario, "nombre", "") or usuario.correo,
         canal=canal_norm,
         participantes=participantes_nombres,
+        revision_diagrama=revision_actual,
+        contexto_persistente=contexto_guardado,
         modelo=modelo,
         validacion=validacion,
         actividad_equipo=actividad,
@@ -235,7 +245,11 @@ def conversar(
         raise PermisoIADenegado("Tu acceso al diagrama cambió mientras se procesaba la solicitud.")
     modelo = diagramas_api.obtener_modelo(diagrama_id)
     acciones_validas, advertencias = filtrar_y_validar_acciones(resultado.acciones, modelo)
-    if acciones_validas:
+    lote_incompleto = bool(resultado.acciones) and (
+        bool(advertencias) or len(acciones_validas) != len(resultado.acciones)
+    )
+    if acciones_validas and not lote_incompleto:
+        acciones_validas = depurar_atributos_redundantes(acciones_validas, modelo)
         try:
             diagramas_api.previsualizar_operaciones(
                 modelo, [a.a_operacion_diagrama() for a in acciones_validas]
@@ -246,15 +260,20 @@ def conversar(
         except diagramas_api.ErrorDiagramas as exc:
             advertencias.append(str(exc))
             acciones_validas = []
-    if resultado.acciones and (advertencias or len(acciones_validas) != len(resultado.acciones)):
+    if resultado.acciones and (advertencias or lote_incompleto):
         # Una instrucción en varias etapas no debe convertirse en otra operación parcial.
         acciones_validas = []
         resultado.modo = "question"
         detalle = " ".join(advertencias) or "Comprueba los nombres y los datos de los elementos."
-        if resultado.respuesta and not resultado.respuesta.startswith("No puedo aplicar"):
-            resultado.respuesta = f"{resultado.respuesta}\n\n(No pude preparar los cambios automáticos: {detalle})"
+        texto_previo = (resultado.respuesta or "").strip()
+        promete_confirmar = any(
+            p in texto_previo.lower()
+            for p in ("pulsa confirmar", "propongo ", "revisa las acciones", "confirmar para aplicar")
+        )
+        if not texto_previo or texto_previo.startswith("No puedo aplicar") or promete_confirmar:
+            resultado.respuesta = f"No puedo aplicar la propuesta: {detalle}"
         else:
-            resultado.respuesta = f"No puedo aplicar la propuesta completa. {detalle}"
+            resultado.respuesta = f"{texto_previo}\n\nNo pude preparar los cambios automáticos: {detalle}"
     # Solo los usuarios con rol editor/propietario reciben propuestas ejecutables
     if acciones_validas and not colaboracion_api.puede_editar(usuario.id, diagrama_id):
         acciones_validas = []

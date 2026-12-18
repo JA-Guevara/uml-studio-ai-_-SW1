@@ -9,7 +9,7 @@ import json
 import time
 from collections.abc import Iterable, Iterator
 
-from diagramador.asistente_ia.domain.contratos import ResultadoIA
+from diagramador.asistente_ia.domain.contratos import ResultadoIA, expandir_acciones_crudas
 from diagramador.asistente_ia.domain.puertos import ProgresoIA
 
 MAX_CARACTERES = 128_000
@@ -182,7 +182,7 @@ def acumular_respuesta(fragmentos: Iterable[str], motor: str, emitir: ProgresoIA
     datos = json.loads(crudo)
     if not isinstance(datos, dict) or not isinstance(datos.get("acciones", []), list):
         raise ValueError("La respuesta completa no es un objeto JSON")
-    acciones = datos.get("acciones", [])
+    acciones = expandir_acciones_crudas(datos.get("acciones", []))
     modo = datos.get("modo") if datos.get("modo") in {"ops", "question", "message"} else (
         "ops" if acciones else "message"
     )

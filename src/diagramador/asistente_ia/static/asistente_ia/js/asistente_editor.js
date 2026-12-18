@@ -8,6 +8,7 @@
 globalThis.asistenteEditorUML = () => ({
     // Asistente IA Dual (Personal 1-a-1 + Chat Grupal estilo WhatsApp con @IA) y Tour
     proveedorIa: 'gemini',
+    saludIa: { vision_disponible: false, whisper_disponible: false },
     canalChat: 'grupal',
     mensajesIa: [],
     _cacheMensajesIa: { grupal: [], privado: [] },
@@ -16,6 +17,7 @@ globalThis.asistenteEditorUML = () => ({
       { id: 'ia', nombre: 'IA · Asistente UML', etiqueta: 'IA', rol: 'asistente', es_ia: true },
     ],
     noLeidosEquipo: 0,
+    _avisoMencionIaMostrado: false,
     mencionActiva: false,
     mencionFiltro: '',
     mencionIndice: 0,
@@ -176,6 +178,7 @@ globalThis.asistenteEditorUML = () => ({
         if (res.ok) {
           const d = await res.json();
           this.proveedorIa = d.proveedor_activo || 'reglas';
+          this.saludIa = d;
         }
       } catch (_) {}
     },
@@ -334,6 +337,13 @@ globalThis.asistenteEditorUML = () => ({
       const consulta = esPrivado || forzarIa || mencion;
       const tipo = consulta ? 'consulta' : 'mensaje_equipo';
       const texto = (!esPrivado && forzarIa && !mencion) ? `@IA ${entrada}` : entrada;
+      if (tipo === 'mensaje_equipo' && !this._avisoMencionIaMostrado) {
+        const humanos = (this.participantesChat || []).filter((p) => !p.es_ia);
+        if (humanos.length <= 1) {
+          this._avisoMencionIaMostrado = true;
+          window.mostrarToast?.('info', 'Mensaje guardado en el chat grupal. Para hablar con la IA escribe @IA o cambia a «Mi IA (Privado)».', 4500);
+        }
+      }
       this.mencionActiva = false;
       this.iaPensando = true;
       this.iaConsultando = consulta;

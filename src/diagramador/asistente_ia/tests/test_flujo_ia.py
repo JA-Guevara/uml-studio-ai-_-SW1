@@ -79,6 +79,20 @@ def test_propuesta_invalida_no_crea_solicitud(client, espacio):
     assert not diagramas_api.obtener_modelo(diagrama_id)["notas"]
 
 
+def test_propuesta_rechazada_no_pide_pulsar_confirmar(client, espacio):
+    _, diagrama_id = espacio
+    with patch("diagramador.asistente_ia.contenedor.obtener_proveedor_ia", return_value=ProveedorReglas()):
+        res = client.post(
+            reverse("asistente_ia:conversar", args=[diagrama_id]),
+            {"mensaje": "Crea clase Cliente"},
+            content_type="application/json",
+        ).json()
+    assert res["modo"] == "question" and not res["solicitud_id"]
+    assert "confirmar" not in res["respuesta"].lower()
+    assert "propongo" not in res["respuesta"].lower()
+    assert "ya existe" in res["respuesta"].lower()
+
+
 def test_externo_no_puede_leer_ni_conversar(client, espacio):
     _, diagrama_id = espacio
     externo = get_user_model().objects.create_user(correo="externo@example.test", nombre="Externo", password="Prueba-2026-test")

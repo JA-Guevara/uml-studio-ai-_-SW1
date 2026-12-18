@@ -40,6 +40,8 @@ class ClaseFoto(_DatoFoto):
     atributos: list[AtributoFoto] = Field(default_factory=list, max_length=100)
     metodos: list[MetodoFoto] = Field(default_factory=list, max_length=100)
     valores_enum: list[str] = Field(default_factory=list, max_length=100)
+    pos_x: int | None = Field(default=None, ge=0, le=100)
+    pos_y: int | None = Field(default=None, ge=0, le=100)
 
 
 class RelacionFoto(_DatoFoto):
@@ -62,6 +64,13 @@ class TranscripcionUML(_DatoFoto):
 
 def _clave(nombre: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", nombre).casefold() if c.isalnum())
+
+
+def _nombre_clase_ascii(nombre: str) -> str:
+    """Elimina diacríticos en nombres de clase manuscritos (Transacción -> Transaccion) para QA y generadores."""
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFKD", nombre) if not unicodedata.combining(c))
+    limpio = re.sub(r"[^A-Za-z0-9_]+", "", sin_tildes)
+    return limpio or nombre.strip()
 
 
 def _tipo(nombre: str, tipo_visible: str) -> str:
@@ -102,12 +111,17 @@ def convertir_transcripcion(foto: TranscripcionUML, motor: str, modelo_actual: d
         if not clave or clave in reconocidas:
             dudas.append(f"Caja duplicada o ilegible: {clase.nombre}.")
             continue
-        nombre = existentes.get(clave, clase.nombre)
+        nombre = existentes.get(clave, _nombre_clase_ascii(clase.nombre))
         reconocidas[clave] = nombre
         if clave in existentes:
             dudas.append(f"{nombre} ya existe en el lienzo; no se reemplazó.")
             continue
-        datos = clase.model_dump()
+        datos = clase.model_dump(exclude={"pos_x", "pos_y"})
+        datos["nombre"] = nombre
+        if clase.pos_x is not None and clase.pos_y is not None:
+            datos["x"] = round(80.0 + (clase.pos_x / 100.0) * 1140.0, 1)
+            datos["y"] = round(70.0 + (clase.pos_y / 100.0) * 780.0, 1)
+            datos["origen_posicion"] = "foto"
         for a in datos["atributos"]:
             if not a["tipo"]:
                 a["tipo"] = _tipo(a["nombre"], "")

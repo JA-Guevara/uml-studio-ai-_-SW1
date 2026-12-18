@@ -3,7 +3,12 @@ from __future__ import annotations
 
 from diagramador.asistente_ia import contenedor
 from diagramador.asistente_ia.domain.contratos import ContextoConversacionIA
-from diagramador.asistente_ia.domain.errores import ImagenInvalida
+from diagramador.asistente_ia.domain.errores import (
+    ErrorAsistenteIA,
+    ImagenInvalida,
+    PermisoIADenegado,
+    SolicitudAccionInvalida,
+)
 from diagramador.asistente_ia.domain.politica_acciones import filtrar_y_validar_acciones
 
 
@@ -58,3 +63,55 @@ def generar_operaciones_desde_texto(
         "operaciones": [a.a_operacion_diagrama() for a in acciones_validas],
         "advertencias": advertencias,
     }
+
+
+def listar_chat(usuario, diagrama_id, *, canal: str = "grupal") -> dict:
+    """Lista historial y participantes del chat de un diagrama respetando canal privado/grupal."""
+    from diagramador.asistente_ia.features.conversar_asistente import services as chat_services
+
+    return {
+        "mensajes": chat_services.listar_historial_chat(usuario, diagrama_id, canal=canal),
+        "participantes": chat_services.listar_participantes_chat(usuario, diagrama_id),
+    }
+
+
+def enviar_mensaje_chat(
+    usuario,
+    diagrama_id,
+    texto: str,
+    *,
+    tipo: str = "mensaje_equipo",
+    canal: str = "grupal",
+) -> dict:
+    """Procesa un mensaje (equipo o @IA) y difunde por WebSocket si corresponde al canal grupal."""
+    from diagramador.asistente_ia.features.conversar_asistente import services as chat_services
+
+    resultado = chat_services.procesar_mensaje_chat(
+        usuario, diagrama_id, texto, tipo=tipo, canal=canal
+    )
+    from django.db import transaction
+
+    transaction.on_commit(lambda: chat_services.publicar_resultado_chat(diagrama_id, resultado))
+    return resultado
+
+
+def confirmar_solicitud_ia(usuario, diagrama_id, solicitud_id: str, decision: str) -> dict:
+    """Confirma o rechaza una propuesta de cambios IA sobre un diagrama."""
+    from diagramador.asistente_ia.features.confirmar_acciones.services import resolver_solicitud
+
+    return resolver_solicitud(usuario, diagrama_id, solicitud_id, decision)
+
+
+__all__ = [
+    "ErrorAsistenteIA",
+    "ImagenInvalida",
+    "PermisoIADenegado",
+    "SolicitudAccionInvalida",
+    "confirmar_solicitud_ia",
+    "enviar_mensaje_chat",
+    "estado_salud",
+    "extraer_operaciones_desde_imagen",
+    "generar_operaciones_desde_texto",
+    "listar_chat",
+    "registrar_revision_desde_imagen",
+]

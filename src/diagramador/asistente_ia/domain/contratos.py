@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 TIPOS_ACCION_PERMITIDOS = (
     "crear_clase",
@@ -23,7 +23,7 @@ TIPOS_ACCION_PERMITIDOS = (
 
 class AccionPlanificada(BaseModel):
     tipo: str
-    explicacion: str = ""
+    explicacion: str = Field(default="", validation_alias=AliasChoices("explicacion", "explicación", "descripcion"))
     datos: dict = Field(default_factory=dict)
 
     def a_operacion_diagrama(self) -> dict:
@@ -39,6 +39,36 @@ class AccionPlanificada(BaseModel):
             datos["clase"] = datos.get("actual")
             datos["nuevo_nombre"] = datos.get("nuevo")
         return {"tipo": tipo, "datos": datos}
+
+
+def expandir_acciones_crudas(acciones_crudas: list) -> list[AccionPlanificada]:
+    """Valida acciones crudas y desagrupa lotes `datos: [...]` o `agregar_atributo` con `atributos: [...]`."""
+    salida: list[AccionPlanificada] = []
+    for raw in acciones_crudas:
+        if not isinstance(raw, dict):
+            raise ValueError("Acción IA con formato inválido")
+        datos = raw.get("datos")
+        if isinstance(datos, list) and datos and all(isinstance(item, dict) for item in datos):
+            for sub in datos:
+                salida.append(AccionPlanificada.model_validate({**raw, "datos": sub}))
+            continue
+        if (
+            str(raw.get("tipo") or "").strip().lower() == "agregar_atributo"
+            and isinstance(datos, dict)
+            and not datos.get("nombre")
+            and isinstance(datos.get("atributos"), list)
+            and datos["atributos"]
+            and all(isinstance(a, dict) for a in datos["atributos"])
+        ):
+            clase_base = datos.get("clase") or datos.get("className") or datos.get("tabla") or ""
+            for atr in datos["atributos"]:
+                sub = {**atr}
+                if clase_base and not sub.get("clase"):
+                    sub["clase"] = clase_base
+                salida.append(AccionPlanificada.model_validate({**raw, "datos": sub}))
+            continue
+        salida.append(AccionPlanificada.model_validate(raw))
+    return salida
 
 
 class ResultadoIA(BaseModel):
@@ -57,6 +87,8 @@ class ContextoConversacionIA(BaseModel):
     usuario_nombre: str
     canal: Literal["grupal", "privado"] = "grupal"
     participantes: list[str] = Field(default_factory=list)
+    revision_diagrama: int = 0
+    contexto_persistente: str = ""
     modelo: dict = Field(default_factory=dict)
     validacion: dict = Field(default_factory=dict)
     actividad_equipo: dict = Field(default_factory=dict)

@@ -78,3 +78,23 @@ def test_ollama_priorizado_esquema_estricto_y_recursos_acotados():
     assert carga["messages"][-1]["images"]
     assert resultado.motor == "ollama:qwen3-vl:2b"
     nube.assert_not_called()
+
+
+def test_transcripcion_con_posiciones_foto_conserva_mapa_relativo():
+    datos = transcripcion_mano()
+    coords = {
+        "Venta": (25, 25),
+        "Cuota": (75, 25),
+        "Cliente": (20, 55),
+        "EstadoVenta": (50, 48),
+        "Transaccion": (78, 48),
+        "Adelanto": (78, 72),
+    }
+    for c in datos["clases"]:
+        c["pos_x"], c["pos_y"] = coords[c["nombre"]]
+    resultado = convertir_transcripcion(TranscripcionUML.model_validate(datos), "prueba", {})
+    por_nombre = {a.datos["nombre"]: a.datos for a in resultado.acciones if a.tipo == "crear_clase"}
+    assert por_nombre["Venta"]["origen_posicion"] == "foto"
+    assert por_nombre["Venta"]["x"] < por_nombre["Cuota"]["x"]
+    assert por_nombre["Venta"]["y"] < por_nombre["Cliente"]["y"]
+    assert por_nombre["Transaccion"]["y"] < por_nombre["Adelanto"]["y"]

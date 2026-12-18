@@ -142,9 +142,18 @@ el estado de asistente_ia/static/asistente_ia/js/asistente_editor.js.
             @IA
           </button>
         </div>
-        <button type="submit" class="boton boton--xs" :disabled="iaPensando || !entradaIa.trim()">
-          <span x-text="iaPensando ? 'Enviando…' : (canalChat === 'privado' ? 'Enviar a IA' : 'Enviar')"></span>
-        </button>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="boton boton--secundario boton--xs"
+                  x-show="canalChat === 'grupal' && entradaIa.trim() && !/(^|[^\w@])@ia\b/i.test(entradaIa)"
+                  :disabled="iaPensando"
+                  @click="enviarMensajeIa(true)"
+                  title="Enviar este mensaje directamente al Asistente IA con @IA">
+            ✦ Enviar a @IA
+          </button>
+          <button type="submit" class="boton boton--xs" :disabled="iaPensando || !entradaIa.trim()">
+            <span x-text="iaPensando ? 'Enviando…' : (canalChat === 'privado' ? 'Enviar a IA' : 'Enviar')"></span>
+          </button>
+        </div>
       </div>
     </form>
   </div>

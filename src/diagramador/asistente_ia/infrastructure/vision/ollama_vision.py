@@ -22,7 +22,8 @@ PROMPT_SISTEMA_VISION = """Eres un lector de diagramas de clases UML 2.5, captur
 no diseñes un sistema nuevo. Primero identifica todas las cajas y sus encabezados; luego lee cada miembro; finalmente
 sigue cada conector de extremo a extremo. Ignora cuadrícula, nombre del alumno, fecha de examen, adornos y marcas del papel.
 Devuelve solo JSON con claves clases, relaciones, dudas (listas). Cada clase contiene nombre, tipo_elemento, atributos,
-metodos y valores_enum. Cada atributo contiene nombre, tipo (vacío si no está escrito), visibilidad y es_clave_primaria
+metodos, valores_enum y opcionalmente pos_x y pos_y (enteros 0 a 100 con la ubicación aproximada del centro de la caja
+en la foto, para respetar la disposición del dibujo original). Cada atributo contiene nombre, tipo (vacío si no está escrito), visibilidad y es_clave_primaria
 (solo true si está marcada explícitamente). Método: nombre, tipo_retorno, visibilidad, parametros (nombre y tipo).
 Preserva todos los nombres y abreviaturas legibles; NO inventes atributos, IDs, clases o aristas. Si no sabes una palabra,
 registra la duda y omite solo lo ilegible. Los paréntesis indican método incluso sin tercera división. Una caja de estado
@@ -164,7 +165,7 @@ class ExtractorVisionMultimodal:
                         contenido += "\nLectura provisional (contrasta con la fotografía): " + lectura[:5000]
                     cuerpo = {"model": modelo, "stream": False, "format": ESQUEMA_VISION, "keep_alive": "2m",
                               "think": self.ollama_think,
-                              "options": {"temperature": 0, "num_ctx": self.ollama_ctx, "num_predict": self.ollama_predict},
+                              "options": {"temperature": 0, "num_ctx": self.ollama_ctx, "num_predict": self.ollama_predict, "repeat_penalty": 1.05},
                               "messages": [{"role": "system", "content": PROMPT_SISTEMA_VISION},
                                            {"role": "user", "content": contenido, "images": [b64]}]}
                     res = cliente.post(f"{self.ollama_url}/api/chat", json=cuerpo)
@@ -187,10 +188,10 @@ class ExtractorVisionMultimodal:
             return None
         b64 = base64.b64encode(imagen).decode("ascii")
         with httpx.Client(timeout=httpx.Timeout(self.timeout, connect=4.0)) as cliente:
-            for modelo in self.ai_modelos:
+            activos = [m for m in self.ai_modelos if not _en_pausa(f"diagramador:vision:pausa:{m}")]
+            candidatos = activos if activos else self.ai_modelos[:1]
+            for modelo in candidatos:
                 clave = f"diagramador:vision:pausa:{modelo}"
-                if _en_pausa(clave):
-                    continue
                 marca = monotonic()
                 try:
                     cuerpo = {"model": modelo, "temperature": 0, "max_tokens": self.ai_max_tokens,
