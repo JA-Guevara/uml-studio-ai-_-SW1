@@ -74,4 +74,40 @@ def test_inicio_con_sesion(client):
     assert "AP" in html
     assert reverse("autenticacion:cerrar_sesion") in html
     assert 'method="post"' in html.lower()
+    assert ">Ficha QR<" not in html
+
+
+def test_panel_administracion_y_buscador_usuarios(client):
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    admin = User.objects.create_user(
+        correo="jefe@uagrm.edu.bo", nombre="Admin UAGRM", password="Prueba-2026-test",
+        is_staff=True, is_superuser=True,
+    )
+    normal = User.objects.create_user(
+        correo="editor@uagrm.edu.bo", nombre="Carlos Editor", password="Prueba-2026-test",
+    )
+
+    # Usuario normal no entra al panel de administración
+    client.force_login(normal)
+    assert client.get(reverse("inicio:administracion")).status_code == 403
+    # Pero sí puede buscar compañeros registrados por nombre o correo para invitar
+    res_busq = client.get(reverse("autenticacion:buscar_usuarios") + "?q=Admin")
+    assert res_busq.status_code == 200
+    assert any(u["correo"] == "jefe@uagrm.edu.bo" for u in res_busq.json()["usuarios"])
+
+    # Administrador sí entra, crea usuario sin SMTP y alterna rol global
+    client.force_login(admin)
+    assert client.get(reverse("inicio:administracion")).status_code == 200
+    res_crear = client.post(reverse("inicio:admin_crear_usuario"), {
+        "nombre": "Lucia Lectora", "correo": "lucia@uagrm.edu.bo", "password": "Clave-2026", "rol_global": "usuario",
+    })
+    assert res_crear.status_code == 302
+    lucia = User.objects.get(correo="lucia@uagrm.edu.bo")
+    assert not lucia.is_staff
+    res_rol = client.post(reverse("inicio:admin_actualizar_usuario", args=[lucia.id]), {"accion": "alternar_admin"})
+    assert res_rol.status_code == 302
+    lucia.refresh_from_db()
+    assert lucia.is_staff is True
 

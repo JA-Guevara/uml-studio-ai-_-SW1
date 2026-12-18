@@ -19,14 +19,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 
   <!-- Estilos Globales y de Navegación -->
-  <link rel="stylesheet" href="{% static 'css/global.css' %}?v=20261217b">
-  <link rel="stylesheet" href="{% static 'inicio/css/navegacion.css' %}?v=20261217b">
+  <link rel="stylesheet" href="{% static 'css/global.css' %}?v=20261217c">
+  <link rel="stylesheet" href="{% static 'inicio/css/navegacion.css' %}?v=20261217c">
   {% block head_extra %}{% endblock %}
 
   <!-- Scripts en orden de contrato (HTMX -> Global -> Navegación -> Páginas -> Alpine al final) -->
   <script defer src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
-  <script defer src="{% static 'js/global.js' %}?v=20261217b"></script>
-  <script defer src="{% static 'inicio/js/navegacion.js' %}?v=20261217b"></script>
+  <script defer src="{% static 'js/global.js' %}?v=20261217c"></script>
+  <script defer src="{% static 'inicio/js/navegacion.js' %}?v=20261217c"></script>
   {% block scripts %}{% endblock %}
   <script defer src="{% static 'vendor/alpinejs/alpine.min.js' %}"></script>
 </head>

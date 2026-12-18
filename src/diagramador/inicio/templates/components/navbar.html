@@ -7,11 +7,12 @@
       {% if not user.is_authenticated %}
         <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#funciones">Funciones</a>
         <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#como-funciona">Cómo funciona</a>
-        <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" {% if request.resolver_match.url_name == 'ficha_qr' %}aria-current="page"{% endif %}>Ficha QR</a>
       {% else %}
         <a class="navbar__enlace" href="{% url 'diagramas:lista' %}" {% if request.resolver_match.app_name == 'diagramas' %}aria-current="page"{% endif %}>Mis proyectos</a>
         <a class="navbar__enlace" href="{% url 'bitacora:sistema' %}" {% if request.resolver_match.app_name == 'bitacora' %}aria-current="page"{% endif %}>Bitácora</a>
-        <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" {% if request.resolver_match.url_name == 'ficha_qr' %}aria-current="page"{% endif %}>Ficha QR</a>
+        {% if user.is_staff or user.is_superuser %}
+          <a class="navbar__enlace" href="{% url 'inicio:administracion' %}" {% if request.resolver_match.url_name == 'administracion' %}aria-current="page"{% endif %}>Administración</a>
+        {% endif %}
       {% endif %}
     </nav>
     <div class="navbar__acciones">
@@ -32,7 +33,6 @@
     {% if not user.is_authenticated %}
       <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#funciones" @click="cerrar()">Funciones</a>
       <a class="navbar__enlace" href="{% url 'inicio:inicio' %}#como-funciona" @click="cerrar()">Cómo funciona</a>
-      <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" @click="cerrar()">Ficha QR</a>
       <div class="navbar__movil-acciones">
         <a class="boton boton--secundario" href="{% url 'autenticacion:iniciar_sesion' %}" @click="cerrar()">Iniciar sesión</a>
         <a class="boton" href="{% url 'autenticacion:registrar_usuario' %}" @click="cerrar()">Crear cuenta</a>
@@ -41,7 +41,9 @@
       <a class="navbar__enlace" href="{% url 'diagramas:lista' %}" @click="cerrar()">Mis proyectos</a>
       <a class="navbar__enlace" href="{% url 'bitacora:sistema' %}" @click="cerrar()">Bitácora</a>
       <a class="navbar__enlace" href="{% url 'colaboracion:mis_invitaciones' %}" @click="cerrar()">Invitaciones y avisos</a>
-      <a class="navbar__enlace" href="{% url 'inicio:ficha_qr' %}" @click="cerrar()">Ficha QR</a>
+      {% if user.is_staff or user.is_superuser %}
+        <a class="navbar__enlace" href="{% url 'inicio:administracion' %}" @click="cerrar()">Administración</a>
+      {% endif %}
       <form method="post" action="{% url 'autenticacion:cerrar_sesion' %}" style="margin-top:8px;">
         {% csrf_token %}
         <button class="boton boton--secundario boton--bloque" type="submit">Cerrar sesión</button>

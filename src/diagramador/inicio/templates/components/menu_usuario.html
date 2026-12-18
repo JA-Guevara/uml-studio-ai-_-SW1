@@ -18,6 +18,16 @@
       {% include 'components/icono.html' with nombre='campana' clase='icono--sm' %}
       <span>Invitaciones y avisos</span>
     </a>
+    {% if user.is_staff or user.is_superuser %}
+    <a class="menu-usuario__item" role="menuitem" href="{% url 'inicio:administracion' %}">
+      {% include 'components/icono.html' with nombre='escudo' clase='icono--sm' %}
+      <span>Administración</span>
+    </a>
+    {% endif %}
+    <a class="menu-usuario__item" role="menuitem" href="{% url 'inicio:ficha_qr' %}">
+      {% include 'components/icono.html' with nombre='qr' clase='icono--sm' %}
+      <span>Ficha de entrega (QR / PDF)</span>
+    </a>
     <button class="menu-usuario__item" role="menuitem" type="button" @click="temaSiguiente()">
       {% include 'components/icono.html' with nombre='sol' clase='icono--sm' %}
       <span>Tema: <span x-text="nombreTema()"></span></span>

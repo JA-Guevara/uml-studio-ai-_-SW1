@@ -1,0 +1,160 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Administración · Diagramador UML 2.5{% endblock %}
+
+{% block app_cabecera %}
+<div class="pagina-app__cabecera">
+  <div>
+    <span class="etiqueta">Administración de la plataforma</span>
+    <h1>Usuarios, roles globales y configuración</h1>
+    <p>Gestiona cuentas del equipo sin depender de correo saliente y supervisa el estado de base de datos, Redis e IA.</p>
+  </div>
+  <div class="pagina-app__acciones">
+    <a class="boton boton--secundario boton--sm" href="{% url 'inicio:ficha_qr' %}">Ficha entrega QR</a>
+    <a class="boton boton--secundario boton--sm" href="/admin/" target="_blank" rel="noopener">Django Admin ↗</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block app_contenido %}
+<div x-data="{ tab: '{{ tab_inicial|default:'usuarios' }}' }" style="display:grid;gap:18px;">
+  <!-- Resumen rápido -->
+  <div class="rejilla-3" style="gap:12px;">
+    <div class="tarjeta-app" style="padding:14px;">
+      <span class="etiqueta">Cuentas registradas</span>
+      <div style="font-size:1.6rem;font-weight:800;margin-top:4px;">{{ resumen_usuarios.total }}</div>
+      <small style="color:var(--color-texto-suave);">{{ resumen_usuarios.activos }} activa(s) · disponibles en buscador de invitaciones</small>
+    </div>
+    <div class="tarjeta-app" style="padding:14px;">
+      <span class="etiqueta">Administradores</span>
+      <div style="font-size:1.6rem;font-weight:800;margin-top:4px;color:var(--color-primario-hover);">{{ resumen_usuarios.administradores }}</div>
+      <small style="color:var(--color-texto-suave);">Control global de usuarios y parámetros</small>
+    </div>
+    <div class="tarjeta-app" style="padding:14px;">
+      <span class="etiqueta">Motor IA activo</span>
+      <div style="font-size:1rem;font-weight:800;margin-top:8px;font-family:var(--fuente-mono);color:var(--color-primario-hover);">{{ salud_ia.proveedor_activo }}</div>
+      <small style="color:var(--color-texto-suave);">Visión: {% if salud_ia.vision_disponible %}activa{% else %}sin configurar{% endif %} · Voz: {% if salud_ia.whisper_disponible %}activa{% else %}navegador{% endif %}</small>
+    </div>
+  </div>
+
+  <!-- Pestañas -->
+  <div class="pestanas" role="tablist">
+    <button type="button" class="pestana" :class="{ 'pestana--activa': tab === 'usuarios' }" @click="tab = 'usuarios'">
+      Usuarios y roles ({{ usuarios|length }})
+    </button>
+    <button type="button" class="pestana" :class="{ 'pestana--activa': tab === 'config' }" @click="tab = 'config'">
+      Configuración y salud
+    </button>
+  </div>
+
+  <!-- TAB 1: USUARIOS Y ROLES -->
+  <div x-show="tab === 'usuarios'" class="rejilla-2" style="align-items:start;grid-template-columns:minmax(0,1.45fr) minmax(280px,0.85fr);">
+    <section class="tarjeta-app">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <h2 style="font-size:1.05rem;">Directorio de cuentas</h2>
+        <form method="get" style="display:flex;gap:6px;">
+          <input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar por nombre o correo…"
+                 style="padding:7px 10px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-superficie-2);color:var(--color-texto);font-size:0.84rem;">
+          <button type="submit" class="boton boton--secundario boton--xs">Buscar</button>
+        </form>
+      </div>
+
+      <div style="display:grid;gap:8px;">
+        {% for u in usuarios %}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);flex-wrap:wrap;">
+          <div style="min-width:0;">
+            <strong style="display:block;font-size:0.9rem;">{{ u.nombre }} {% if u.id == user.id|stringformat:'s' %}<span class="pildora pildora--primario">Tú</span>{% endif %}</strong>
+            <span style="font-size:0.8rem;color:var(--color-texto-suave);">{{ u.correo }}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="pildora {% if u.es_admin %}pildora--primario{% else %}pildora--info{% endif %}">
+              {% if u.es_admin %}Administrador{% else %}Usuario{% endif %}
+            </span>
+            <span class="pildora {% if u.activo %}pildora--exito{% else %}pildora--error{% endif %}">
+              {% if u.activo %}Activo{% else %}Inactivo{% endif %}
+            </span>
+            {% if u.id != user.id|stringformat:'s' %}
+            <form method="post" action="{% url 'inicio:admin_actualizar_usuario' usuario_id=u.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="alternar_admin">
+              <button type="submit" class="boton boton--secundario boton--xs">
+                {% if u.es_admin %}Pasar a Usuario{% else %}Hacer Admin{% endif %}
+              </button>
+            </form>
+            <form method="post" action="{% url 'inicio:admin_actualizar_usuario' usuario_id=u.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="alternar_activo">
+              <button type="submit" class="boton {% if u.activo %}boton--peligro{% else %}boton--secundario{% endif %} boton--xs">
+                {% if u.activo %}Desactivar{% else %}Activar{% endif %}
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="campo-ayuda">No se encontraron usuarios con ese criterio.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div style="display:grid;gap:14px;">
+      <section class="tarjeta-app">
+        <h2 style="font-size:1.05rem;margin-bottom:4px;">Crear usuario del equipo</h2>
+        <p class="campo-ayuda" style="margin-bottom:12px;">Crea cuentas directamente sin servidor SMTP; enseguida aparecerán en el buscador al invitar a un diagrama.</p>
+        <form method="post" action="{% url 'inicio:admin_crear_usuario' %}">
+          {% csrf_token %}
+          <div class="campo-grupo">
+            <label for="adm-nombre">Nombre completo</label>
+            <input id="adm-nombre" name="nombre" required maxlength="120" placeholder="Ej. Carlos Pérez">
+          </div>
+          <div class="campo-grupo">
+            <label for="adm-correo">Correo electrónico</label>
+            <input id="adm-correo" type="email" name="correo" required maxlength="200" placeholder="carlos@uagrm.edu.bo">
+          </div>
+          <div class="campo-grupo">
+            <label for="adm-pass">Contraseña inicial</label>
+            <input id="adm-pass" type="password" name="password" required minlength="4" placeholder="Mínimo 4 caracteres">
+          </div>
+          <div class="campo-grupo">
+            <label for="adm-rol">Rol global en la plataforma</label>
+            <select id="adm-rol" name="rol_global">
+              <option value="usuario">Usuario (crea proyectos y participa como Editor/Lector)</option>
+              <option value="admin">Administrador (gestiona usuarios y configuración global)</option>
+            </select>
+          </div>
+          <button type="submit" class="boton boton--bloque">Crear usuario</button>
+        </form>
+      </section>
+
+      <section class="tarjeta-app">
+        <h3 style="font-size:0.95rem;margin-bottom:8px;">Jerarquía de roles (Plataforma vs Proyecto)</h3>
+        <ul style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:0.82rem;color:var(--color-texto-suave);">
+          <li><strong style="color:var(--color-texto);">Administrador (global):</strong> gestiona cuentas, activa/desactiva accesos y supervisa servicios e IA.</li>
+          <li><strong style="color:var(--color-texto);">Propietario (por proyecto):</strong> controla roles del diagrama, genera enlaces QR y puede eliminar el proyecto.</li>
+          <li><strong style="color:var(--color-texto);">Editor / Colaborador (por proyecto):</strong> modela UML en tiempo real, usa IA/Voz/Foto, importa XMI y guarda versiones.</li>
+          <li><strong style="color:var(--color-texto);">Lector (por proyecto):</strong> consulta el lienzo, valida QA y exporta sin modificar el modelo.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 2: CONFIGURACIÓN Y SALUD -->
+  <div x-show="tab === 'config'" x-cloak style="display:grid;gap:14px;">
+    {% for bloque in configuracion %}
+    <section class="tarjeta-app">
+      <h2 style="font-size:1rem;margin-bottom:10px;">{{ bloque.grupo }}</h2>
+      <div style="display:grid;gap:8px;">
+        {% for item in bloque.items %}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--color-borde);border-radius:8px;background:var(--color-superficie-2);flex-wrap:wrap;">
+          <span style="font-size:0.86rem;font-weight:600;">{{ item.clave }}</span>
+          <span class="pildora {% if item.ok %}pildora--exito{% else %}pildora--aviso{% endif %}" style="font-family:var(--fuente-mono);font-size:0.76rem;">
+            {{ item.valor }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -58,7 +58,9 @@
       <div class="campana__bloque">
         <div class="campana__seccion" x-show="notificaciones.length > 0">Actividad reciente</div>
         <template x-for="n in notificaciones" :key="n.id">
-          <a class="campana__item" :class="{ 'campana__item--nueva': !n.leida }" :href="n.enlace || urlBandeja">
+          <a class="campana__item" :class="{ 'campana__item--nueva': !n.leida }"
+             :href="n.enlace || urlBandeja"
+             @click.prevent="abrirNotificacion(n)">
             <span class="campana__punto" x-show="!n.leida"></span>
             <div style="min-width:0;flex:1;">
               <strong x-text="n.titulo"></strong>

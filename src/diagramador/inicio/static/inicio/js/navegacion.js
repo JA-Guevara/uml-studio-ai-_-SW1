@@ -24,15 +24,45 @@ document.addEventListener('alpine:init', () => {
     urlMarcarTodas: '',
     urlBandeja: '/colaboracion/invitaciones/',
     _timer: null,
+    _ws: null,
 
     iniciar() {
       this.cargar();
-      this._timer = setInterval(() => this.cargar(), 30000);
+      this._timer = setInterval(() => this.cargar(), 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) this.cargar();
+      });
+      this.conectarWs();
+    },
+    conectarWs() {
+      if (typeof WebSocket === 'undefined') return;
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      try {
+        this._ws = new WebSocket(`${proto}//${window.location.host}/ws/notificaciones/`);
+      } catch (_) {
+        return;
+      }
+      this._ws.onmessage = (evento) => {
+        try {
+          const data = JSON.parse(evento.data);
+          if (data.tipo === 'NOTIFICACION_NUEVA') {
+            this.cargar();
+            if (typeof window.mostrarToast === 'function' && data.titulo) {
+              window.mostrarToast('info', data.titulo, 5000);
+            }
+          }
+        } catch (_) {}
+      };
+      this._ws.onclose = (evento) => {
+        if (![4401, 4403].includes(evento.code)) {
+          setTimeout(() => this.conectarWs(), 4000);
+        }
+      };
     },
     async cargar() {
       if (!urlResumen) return;
       try {
-        const res = await fetch(urlResumen, { headers: { Accept: 'application/json' } });
+        const res = await fetch(urlResumen, { cache: 'no-store', headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const data = await res.json();
         this.total = Number(data.total || 0);
@@ -42,6 +72,19 @@ document.addEventListener('alpine:init', () => {
         if (data.url_marcar_todas) this.urlMarcarTodas = data.url_marcar_todas;
         if (data.url_bandeja) this.urlBandeja = data.url_bandeja;
       } catch (_) {}
+    },
+    async abrirNotificacion(n) {
+      const destino = n.enlace || this.urlBandeja;
+      if (!n.leida && n.url_leida) {
+        try {
+          await fetch(n.url_leida, {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'X-CSRFToken': this.csrf, Accept: 'application/json' },
+          });
+        } catch (_) {}
+      }
+      window.location.href = destino;
     },
     alternar() {
       this.abierto = !this.abierto;
