@@ -2,7 +2,6 @@
 import os
 
 import dj_database_url
-import django
 
 from .base import *  # noqa: F403
 from .base import BASE_DIR, INSTALLED_APPS, REDIS_ENABLED, REDIS_URL, SECRET_KEY
@@ -16,6 +15,9 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
     if host.strip()
 ]
+# Alias del equipo anfitrión desde el emulador Android; solo desarrollo.
+if "10.0.2.2" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("10.0.2.2")
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
@@ -31,11 +33,6 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
-
-if django.VERSION >= (6, 1):
-    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
-else:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 if REDIS_ENABLED and REDIS_URL:
     CACHES = {

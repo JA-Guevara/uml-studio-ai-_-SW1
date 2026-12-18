@@ -1,7 +1,10 @@
 venv/
+.venv/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 staticfiles/
 __pycache__/
 *.py[cod]

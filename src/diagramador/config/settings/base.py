@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+import django
 from dotenv import load_dotenv
 
 from .redis_channels import host_redis_channels
@@ -43,6 +44,7 @@ INSTALLED_APPS = [
     "diagramador.intercambio_xmi.apps.IntercambioXmiConfig",
     "diagramador.generacion.apps.GeneracionConfig",
     "diagramador.bitacora.apps.BitacoraConfig",
+    "diagramador.movil.apps.MovilConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -114,7 +116,7 @@ AI_TIMEOUT = float(os.environ.get("AI_TIMEOUT") or os.environ.get("IA_TIMEOUT_SE
 AI_MAX_TOKENS = int(os.environ.get("AI_MAX_TOKENS", "4096"))
 
 _proveedor_defecto = "openai_compatible" if (AI_API_KEY and AI_BASE_URL) else "reglas"
-IA_PROVEEDOR = os.environ.get("IA_PROVEEDOR", _proveedor_defecto).strip().lower()
+IA_PROVEEDOR = (os.environ.get("IA_PROVEEDOR") or _proveedor_defecto).strip().lower()
 IA_PROACTIVA_ACTIVA = _env_bool("IA_PROACTIVA_ACTIVA", default=True)
 IA_PROACTIVA_MIN_CAMBIOS = int(os.environ.get("IA_PROACTIVA_MIN_CAMBIOS", "5"))
 IA_PROACTIVA_COOLDOWN_SEGUNDOS = int(os.environ.get("IA_PROACTIVA_COOLDOWN_SEGUNDOS", "120"))
@@ -122,6 +124,9 @@ IA_TIMEOUT_SEGUNDOS = AI_TIMEOUT
 
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_MODELO = os.environ.get("OLLAMA_MODELO", "qwen2.5-coder:3b")
+OLLAMA_NUM_CTX = int(os.environ.get("OLLAMA_NUM_CTX", "4096"))
+OLLAMA_NUM_PREDICT = int(os.environ.get("OLLAMA_NUM_PREDICT", "1200"))
+OLLAMA_KEEP_ALIVE = os.environ.get("OLLAMA_KEEP_ALIVE", "10m")
 OLLAMA_MODELO_EMBEDDING = os.environ.get("OLLAMA_MODELO_EMBEDDING", "nomic-embed-text")
 AI_EMBEDDING_MODEL = os.environ.get("AI_EMBEDDING_MODEL", "gemini-embedding-001")
 OLLAMA_MODELO_VISION = os.environ.get("OLLAMA_MODELO_VISION", "qwen3-vl:2b")
@@ -129,7 +134,7 @@ OLLAMA_MODELOS_VISION_RESPALDO = _env_list("OLLAMA_MODELOS_VISION_RESPALDO", ["q
 OLLAMA_VISION_THINK = _env_bool("OLLAMA_VISION_THINK", False)
 OLLAMA_VISION_NUM_CTX = int(os.environ.get("OLLAMA_VISION_NUM_CTX", "4096"))
 OLLAMA_VISION_NUM_PREDICT = int(os.environ.get("OLLAMA_VISION_NUM_PREDICT", "1800"))
-OLLAMA_VISION_MAX_PX = int(os.environ.get("OLLAMA_VISION_MAX_PX", "1280"))
+OLLAMA_VISION_MAX_PX = int(os.environ.get("OLLAMA_VISION_MAX_PX", "768"))
 OLLAMA_VISION_TIMEOUT = float(os.environ.get("OLLAMA_VISION_TIMEOUT", "60"))
 IA_VISION_MAX_PX = int(os.environ.get("IA_VISION_MAX_PX", "1920"))
 IA_VISION_MODO = os.environ.get("IA_VISION_MODO", "directo").strip().lower()
@@ -159,6 +164,44 @@ GEMINI_BASE_URL = os.environ.get(
 ).rstrip("/")
 GEMINI_COOLDOWN_429_SEGUNDOS = int(os.environ.get("GEMINI_COOLDOWN_429_SEGUNDOS", "45"))
 
+# --- Correo SMTP opcional (Django 6.1 MAILERS; sin EMAIL_HOST usa consola) ---
+_email_host = os.environ.get("EMAIL_HOST", "").strip()
+_email_user = os.environ.get("EMAIL_HOST_USER", "").strip()
+SMTP_CONFIGURADO = bool(_email_host)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "").strip() or _email_user or "no-reply@diagramador.local"
+if django.VERSION >= (6, 1):
+    if _email_host:
+        MAILERS = {
+            "default": {
+                "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+                "OPTIONS": {
+                    "host": _email_host,
+                    "port": int(os.environ.get("EMAIL_PORT", "587")),
+                    "username": _email_user,
+                    "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
+                    "use_tls": _env_bool("EMAIL_USE_TLS", default=True),
+                    "use_ssl": _env_bool("EMAIL_USE_SSL", default=False),
+                    "timeout": int(os.environ.get("EMAIL_TIMEOUT", "8")),
+                },
+            }
+        }
+    else:
+        MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+else:
+    EMAIL_BACKEND = (
+        "django.core.mail.backends.smtp.EmailBackend"
+        if _email_host
+        else "django.core.mail.backends.console.EmailBackend"
+    )
+    if _email_host:
+        EMAIL_HOST = _email_host
+        EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+        EMAIL_HOST_USER = _email_user
+        EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+        EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
+        EMAIL_USE_SSL = _env_bool("EMAIL_USE_SSL", default=False)
+        EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "8"))
+
 # --- Web Push VAPID (opcional) ---
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
@@ -169,3 +212,6 @@ PROYECTO_REPOSITORIO_URL = os.environ.get("PROYECTO_REPOSITORIO_URL", "")
 PROYECTO_DOCUMENTACION_URL = os.environ.get("PROYECTO_DOCUMENTACION_URL", "")
 PROYECTO_DEMO_URL = os.environ.get("PROYECTO_DEMO_URL", "")
 PROYECTO_APK_URL = os.environ.get("PROYECTO_APK_URL", "")
+
+# --- API Móvil v1 (Bearer Token SHA-256) ---
+TOKEN_MOVIL_DIAS = int(os.environ.get("TOKEN_MOVIL_DIAS", "30"))
