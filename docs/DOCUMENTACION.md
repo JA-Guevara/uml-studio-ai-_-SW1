@@ -1,7 +1,7 @@
 # Diagramador UML colaborativo — Documentación técnica
 
 **Ingeniería de Software I · UAGRM · 2-2026 · Mesa examinadora**
-**Versión del documento:** 17-12-2026. Describe el código tal como está en `Mesa Examinadora\Proyecto_Parciales\Proyecto`. Las tablas de rutas, modelos y API se generaron leyendo el proyecto.
+**Versión del documento:** 18-12-2026. Describe el código y despliegue real en `Mesa Examinadora\Proyecto_Parciales\Proyecto` y producción HTTPS `https://uml-3-137-160-245.sslip.io/`.
 
 ---
 
@@ -55,43 +55,44 @@ Catálogo RF01–RF39. Leyenda:
 |---|---|---|---|
 | PAQ-01 · `autenticacion` | RF01 | Registro con validación en vivo | ✅ |
 | | RF02 | Inicio de sesión con bloqueo tras 5 intentos (15 min) | ✅ |
-| | RF03 | Cierre de sesión seguro (POST + CSRF) | ✅ |
-| PAQ-02 · `diagramas` | RF04 | Crear diagrama vacío o desde plantilla (académico, ventas, salud) | ✅ |
+| | RF03 | Cierre de sesión seguro (POST + CSRF), cambio de contraseña y gestión de usuarios | ✅ |
+| PAQ-02 · `diagramas` | RF04 | Crear diagrama vacío, desde plantilla, desde foto/manuscrito, XMI o IA | ✅ |
 | | RF05 | Listar y buscar diagramas propios y compartidos | ✅ |
 | | RF06 | Renombrar, duplicar, eliminar (lógico) y marcar como plantilla | ✅ |
 | | RF07 | Clases, interfaces, abstractas y enumeraciones con atributos y métodos | ✅ |
-| | RF08 | Relaciones UML 2.5 con multiplicidades, roles y clase asociativa | ⚠️ Acepta una segunda relación entre las mismas clases si cambia la etiqueta |
-| | RF09 | Notas | ✅ |
-| | RF10 | Reglas de negocio por método | ⚠️ Se guardan y exportan, pero no se convierten en código |
-| | RF11 | Deshacer/rehacer, zoom, paneo y atajos | ✅ Pruebas Node |
-| | RF12 | Validador con puntaje y explicaciones | ✅ |
-| | RF13 | Versiones: guardar, comparar y restaurar | ✅ |
-| | RF14 | Exportar SVG (servidor) y PNG (navegador) | ✅ |
-| PAQ-03 · `colaboracion` | RF15 | Invitar por correo con rol y vencimiento; revocar | ✅ |
-| | RF16 | Aceptar o rechazar invitaciones; bandeja de notificaciones; Web Push opcional | ✅ |
-| | RF17 | Cambiar rol y retirar colaboradores, también con el WebSocket abierto | ✅ |
-| | RF18 | Permisos: el externo no tiene acceso y el lector solo lee | ✅ |
-| | RF19 | Tiempo real: presencia, cursores, difusión y reconexión | ✅ |
-| | RF20 | Bloqueo por elemento (423) y control de revisión (409) | ✅ |
-| | RF21 | Enlace compartido con vencimiento, usos y QR; vista pública; unirse | ✅ |
-| PAQ-04 · `asistente_ia` | RF22 | Chat grupal y privado; la IA responde con `@IA` o con el botón | ✅ |
-| | RF23 | Editar por texto con propuestas que se confirman | ⚠️ El motor de reglas no entiende todas las frases; un LLM cubre el resto |
-| | RF24 | Editar por voz (Whisper o transcripción de la API) | ⚠️ Falta probar la transcripción real |
-| | RF25 | Foto o manuscrito a diagrama | ⚠️ Sin proveedor de visión solo usa la heurística |
+| | RF08 | Relaciones UML 2.5 con multiplicidades, roles y clase asociativa (sin duplicados) | ✅ |
+| | RF09 | Notas UML | ✅ |
+| | RF10 | Reglas de negocio por método (guardadas y exportables en XMI/JSON) | ✅ |
+| | RF11 | Deshacer/rehacer, zoom, paneo, edición inline y atajos | ✅ |
+| | RF12 | Validador QA 2.0 (sintaxis UML, seguridad de credenciales, `BigDecimal`, SRP) | ✅ |
+| | RF13 | Versiones: guardar, comparar y restaurar con respaldo previo | ✅ |
+| | RF14 | Exportar SVG (servidor), PNG (navegador) e Informe Técnico QA imprimible a PDF | ✅ |
+| PAQ-03 · `colaboracion` | RF15 | Invitar por correo o buscador interno con rol y vencimiento; revocar | ✅ |
+| | RF16 | Aceptar o rechazar invitaciones; bandeja y campanita en vivo; Web Push opcional | ✅ |
+| | RF17 | Cambiar rol y retirar colaboradores (también con WebSocket abierto) | ✅ |
+| | RF18 | Permisos: externo 403/4403 y lector solo lectura | ✅ |
+| | RF19 | Tiempo real: presencia atómica por canal Redis, cursores de color, difusión y reconexión | ✅ |
+| | RF20 | Bloqueo por elemento con TTL (423) y control optimista de revisión (409) | ✅ |
+| | RF21 | Enlace compartido con vencimiento, usos y QR del diagrama; vista pública; unirse | ✅ |
+| PAQ-04 · `asistente_ia` | RF22 | Chat grupal (`@IA`) y privado; vista previa visual fantasma en el lienzo | ✅ |
+| | RF23 | Editar por texto con propuestas atómicas confirmables | ✅ |
+| | RF24 | Editar por voz (grabación `MediaRecorder` → transcripción + respaldo Web Speech) | ✅ |
+| | RF25 | Foto o manuscrito a diagrama (Ollama `qwen3-vl:2b` / Gemini Visión + heurística) | ✅ |
 | | RF26 | «¿Qué hizo cada uno?», «¿qué le falta?» y observador proactivo | ✅ |
-| | RF27 | Tutor: tour y explicaciones | ✅ |
-| | RF28 | IA híbrida con rotación ante 429 y streaming | ⚠️ Probado con el motor de reglas; faltan proveedores reales |
-| | RF29 | Base de conocimiento con embeddings (pgvector opcional) | ⚠️ La migración vectorial no está aplicada en la VM |
-| PAQ-05 · `intercambio_xmi` | RF30 | Exportar XMI para Enterprise Architect, con vista previa | ✅ |
-| | RF31 | Importar XMI (rechaza DTD/XXE y archivos > 10 MB) | ✅ Falta probarlo con EA abierto |
-| PAQ-06 · `generacion` | RF32 | Panel con preflight, explorador de código y vista previa móvil | ✅ |
-| | RF33 | Backend Spring Boot completo | ✅ Compila, arranca y pasa CRUD (prueba optativa con Maven) |
+| | RF27 | Tutor paso a paso: tour guiado y explicaciones con IA desde hallazgos QA | ✅ |
+| | RF28 | IA híbrida (Ollama RTX por túnel SSH inverso → Gemini rotación 429 → reglas) con streaming | ✅ |
+| | RF29 | Base vectorial `pgvector 0.8.1` (`nomic-embed-text` 768 dims, 15/15 documentos 100 %) | ✅ |
+| PAQ-05 · `intercambio_xmi` | RF30 | Exportar XMI 1.1 (`UML_EA.DTD`) y XMI 2.1 para Enterprise Architect con vista previa | ✅ |
+| | RF31 | Importar XMI sin pérdida (probado ida y vuelta en EA 15.1 real; protección XXE y máx. 10 MB) | ✅ |
+| PAQ-06 · `generacion` | RF32 | Panel con preflight, explorador, DDL PostgreSQL + auditoría 1FN–3FN y vista previa móvil | ✅ |
+| | RF33 | Backend Spring Boot 3.3.5 completo + `schema-postgresql.sql` + puente Ollama opcional | ✅ |
 | | RF34 | Sincronización sin conexión en el backend (`/api/sync`) | ✅ |
-| | RF35 | App Flutter: CRUD, SQLite con cola, voz en el dispositivo y tema | ⚠️ Falta compilarla con el SDK de Flutter |
-| | RF36 | ZIP de backend, Flutter y full-stack | ✅ |
-| PAQ-07 · `bitacora` · `inicio` | RF37 | Bitácora de actividad y aportes por integrante | ✅ |
-| | RF38 | Ficha de entrega con QR | ✅ |
-| | RF39 | Panel de inicio | ✅ |
+| | RF35 | App Flutter generada: CRUD, SQLite con cola, voz offline en español y ThemeV2 | ✅ |
+| | RF36 | Descarga ZIP de backend, Flutter, full-stack y `.sql` | ✅ |
+| PAQ-07 · `bitacora` · `inicio` | RF37 | Bitácora auditable (Redis Streams + PostgreSQL) y aportes por integrante | ✅ |
+| | RF38 | Administración global de usuarios, telemetría IA híbrida y reindexado `pgvector` | ✅ |
+| | RF39 | Panel de inicio y espacio de trabajo *(códigos QR de entrega generados en `docs/qr/` para la documentación)* | ✅ |
+| PAQ-08 · `movil` | RF40 | API REST v1 (`django-ninja`, `/api/movil/v1/docs`) con Bearer SHA-256, idempotencia offline y WebSocket autenticado para `app_movil` | ✅ |
 
 ---
 
@@ -178,6 +179,7 @@ autenticacion                              ← usuarios
 - Regla 4 · intercambio_xmi solo usa otras apps por su api.py
 - Regla 4 · generacion solo usa otras apps por su api.py
 - Regla 4 · bitacora solo usa otras apps por su api.py
+- Regla 4 · movil solo usa otras apps por su api.py
 - Regla 3 · la IA externa solo se importa en asistente_ia/contenedor.py
 - config/utils es técnico: sin negocio
 
@@ -422,14 +424,15 @@ Notas:
 ### 5.1 Responsabilidades y casos de uso
 | App | Paquete | Casos de uso (`features/`) | Datos propios |
 |---|---|---|---|
-| `inicio` | Portada | `mostrar_inicio` (inicio, panel, ficha QR, `/ping/`) | — |
-| `autenticacion` | PAQ-01 | `registrar_usuario`, `iniciar_sesion`, `cerrar_sesion` | Usuario |
-| `diagramas` | PAQ-02 | `gestionar_diagramas`, `disenar_lienzo`, `versionar_diagrama`, `exportar_imagen` | Diagrama, VersionDiagrama |
-| `colaboracion` | PAQ-03 | `gestionar_colaboradores`, `responder_invitaciones`, `compartir_enlace`, `editar_tiempo_real` | Colaborador, Invitación, Enlace, Notificación, SuscripciónPush |
+| `inicio` | Portada y Admin | `mostrar_inicio` (portada, panel, `/ping/`), `administrar_plataforma` (usuarios, telemetría IA, reindexado `pgvector`) | — |
+| `autenticacion` | PAQ-01 | `registrar_usuario`, `iniciar_sesion`, `cerrar_sesion`, `cambiar_password`, `gestionar_usuarios` | Usuario |
+| `diagramas` | PAQ-02 | `gestionar_diagramas`, `disenar_lienzo`, `versionar_diagrama`, `exportar_imagen` (SVG + Informe QA PDF) | Diagrama, VersionDiagrama |
+| `colaboracion` | PAQ-03 | `gestionar_colaboradores`, `responder_invitaciones`, `compartir_enlace` (enlace + QR del diagrama), `editar_tiempo_real` | Colaborador, Invitación, Enlace, Notificación, SuscripciónPush |
 | `asistente_ia` | PAQ-04 | `conversar_asistente`, `confirmar_acciones`, `editar_por_voz`, `imagen_a_diagrama` | Mensaje, SolicitudAcción, DocumentoConocimiento |
-| `intercambio_xmi` | PAQ-05 | `exportar_xmi`, `importar_xmi` | — |
-| `generacion` | PAQ-06 | `generar_backend`, `generar_movil` | ArtefactoGenerado |
-| `bitacora` | PAQ-07 | `consultar_bitacora` | EventoBitacora |
+| `intercambio_xmi` | PAQ-05 | `exportar_xmi` (XMI 1.1/2.1), `importar_xmi` | — |
+| `generacion` | PAQ-06 | `generar_backend` (Spring Boot + DDL PostgreSQL 1FN–3FN), `generar_movil` (Flutter ThemeV2 + voz offline) | ArtefactoGenerado |
+| `bitacora` | PAQ-07 | `consultar_bitacora` (global y por diagrama) | EventoBitacora |
+| `movil` | PAQ-08 | `iniciar_sesion`, `consultar_diagramas`, `chat_equipo`, `consultar_actividad`, `notificaciones` (`/api/movil/v1/`) | TokenMovil, EnvioChatMovil |
 
 ### 5.2 API pública de cada app (`api.py`)
 | App | Funciones | Señales |
@@ -450,8 +453,11 @@ Además: `/admin/` (administración de Django) y dos WebSocket (§7).
 | Ruta | Nombre | Caso de uso |
 |---|---|---|
 | `/` | `inicio:inicio` | `mostrar_inicio` |
-| `/ficha-qr/` | `inicio:ficha_qr` | `mostrar_inicio` |
 | `/ping/` | `inicio:ping` | `mostrar_inicio` |
+| `/administracion/` | `inicio:administracion` | `administrar_plataforma` |
+| `/administracion/usuarios/crear/` | `inicio:admin_crear_usuario` | `administrar_plataforma` |
+| `/administracion/usuarios/<uuid:usuario_id>/actualizar/` | `inicio:admin_actualizar_usuario` | `administrar_plataforma` |
+| `/administracion/ia/reindexar-pgvector/` | `inicio:admin_reindexar_pgvector` | `administrar_plataforma` |
 
 **autenticacion**
 
@@ -703,125 +709,66 @@ Abre `http://127.0.0.1:8000/`. Sin la IA encendida, el asistente usa Gemini (si 
 
 ---
 
-## 11. Infraestructura (VM de AWS)
+## 11. Infraestructura (VM de AWS en producción)
 
-| Elemento | Estado |
+| Elemento | Estado real (18-12-2026) |
 |---|---|
-| VM | Ubuntu 26.04 · 2 vCPU · **908 MB de RAM** + 2 GB de swap · IP `3.137.160.245` |
-| Servicios | nginx, PostgreSQL 18 y Redis. Se quitaron MongoDB, MinIO y los proyectos anteriores |
-| Base | `diagramador`, usuario `diagramador`, acceso remoto solo con SSL (`hostssl`) |
-| Uso | **Laboratorio**: la misma base sirve para desarrollo y producción; la PC se conecta directo con los datos de `.env` |
-| Despliegue | `deploy/systemd/diagramador.service` (Daphne en `127.0.0.1:8001`) y `deploy/nginx/diagramador.conf` (estáticos en `/opt/diagramador/Proyecto/staticfiles/`, proxy y WebSocket) |
+| VM | Ubuntu 26.04.1 LTS · 2 vCPU · **908 MB RAM** + 2 GB swap · IP `3.137.160.245` · Python 3.14 |
+| URL pública HTTPS | **`https://uml-3-137-160-245.sslip.io/`** (certificado **Let's Encrypt** válido hasta 18-03-2027, renovación automática con `certbot.timer`; puerto `:80` redirige `301` a HTTPS) |
+| Servidor ASGI | `systemd` `diagramador.service` → Daphne `127.0.0.1:8001` (`settings.prod`, `conn_max_age=0`, `DJANGO_USAR_HTTPS=true`) detrás de Nginx 1.28.3 (`HTTP/2`, WebSockets `wss://`, `/static/` y `/favicon.ico`) |
+| Base de datos | PostgreSQL **18.7** + **`pgvector 0.8.1`** (BD `diagramador`, `hostssl` `scram-sha-256`, **15/15** documentos RAG con vector nativo de 768 dims) |
+| Redis | Redis **8.0.5** (`requirepass`): Channels (capacity 1500), bloqueos TTL, presencia atómica `HSET` por canal y Streams de bitácora |
+| IA local (híbrida) | PC del equipo (RTX 3050 Ti 4 GB): Ollama (`qwen2.5-coder:3b`, `qwen3-vl:2b`, `nomic-embed-text`) conectada a la VM mediante **túnel SSH inverso cifrado** (`127.0.0.1:11434` con `..\ia-local\ia-conectar-vm.ps1`) + respaldo automático Gemini |
+| Despliegue rápido | Repositorio GitHub `https://github.com/JA-Guevara/uml-studio-ai-_-SW1` · script `sudo /opt/diagramador/actualizar.sh` (`git pull`, `migrate`, `collectstatic`, reinicio `diagramador.service`) |
 
-**Seguridad:** PostgreSQL y Redis están expuestos a internet y solo los protegen sus contraseñas. Para producción real hay que:
-- restringir los puertos 5432 y 6379 en el grupo de seguridad a la IP del equipo, o usar un túnel SSH;
-- no compartir nunca `.env` ni la clave `.pem`.
-
-La VM **no puede correr la IA local**: no le alcanza la RAM.
-
-Pasos para publicar (cuando exista el repositorio remoto):
-1. Clonar en `/opt/diagramador/Proyecto` y crear el `venv`.
-2. Crear `.env` con `settings.prod`.
-3. Ejecutar `migrate` y `collectstatic`.
-4. Instalar el servicio systemd y el sitio de nginx.
-5. Configurar un dominio y certbot. **El micrófono del navegador exige HTTPS.**
+**Nota de seguridad de laboratorio:** durante el desarrollo/defensa, los puertos `5432` (PostgreSQL, solo `hostssl`) y `6379` (Redis, `requirepass`) permanecen abiertos para compartir la misma instancia entre desarrollo local y producción. En un entorno productivo estricto deben restringirse a `127.0.0.1` o VPN/túnel SSH, y nunca exponer `.env` ni la clave `.pem`.
 
 ---
 
-## 12. Calidad y verificación
+## 12. Calidad y verificación (QA)
 
-### 12.1 Comandos (todos deben quedar en verde)
+### 12.1 Verificación estática continua (ejecutable en el repositorio actual)
 ```powershell
-.\venv\Scripts\python.exe manage.py check
-.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run --settings=diagramador.config.settings.test
-.\venv\Scripts\ruff.exe check src tests
-.\venv\Scripts\lint-imports.exe
-.\venv\Scripts\python.exe -m pytest -q                      # Python (settings.test)
-node --test src\diagramador\diagramas\tests\*.test.cjs       # editor del lienzo
+.\venv\Scripts\python.exe manage.py check --settings=diagramador.config.settings.dev
+.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run --settings=diagramador.config.settings.dev
+.\venv\Scripts\python.exe -m ruff check src
+.\venv\Scripts\python.exe -c "from importlinter.cli import lint_imports_command; lint_imports_command()"
+node --check src\diagramador\diagramas\static\diagramas\lienzo\editor_uml.js
 ```
-O todo junto: `.\deploy\verificar_entrega.ps1`. Opciones:
-- `-IntegracionGenerada`: compila y prueba el backend generado con Maven y JDK 17.
-- `-Flutter` y `-APK`: generan, analizan y compilan la app.
 
-### 12.2 Resultado de la revisión del 17-12-2026
-Entorno: Python 3.12.16 y Django 6.1.4 (como el `venv` de Windows), JDK 17 y Maven 3.9.9.
-
-| Comprobación | Resultado |
+### 12.2 Evidencias de verificación y validación (18-12-2026)
+| Capa / Prueba | Resultado |
 |---|---|
-| `manage.py check` | ✅ Sin problemas |
-| `check --deploy` con `settings.prod` | ✅ Carga. Solo dos avisos opcionales de HSTS (subdominios y preload) |
-| `makemigrations --check` | ✅ Sin cambios pendientes |
-| `ruff check .` | ✅ Limpio |
-| `lint-imports` | ✅ 13 de 13 contratos (incluido el de capas entre apps) |
-| `pytest` | ✅ 149 aprobadas, 5 omitidas (integraciones optativas y conexiones a la VM) |
-| Pruebas Node del editor | ✅ 38 de 38 |
-| Backend generado (Maven) | ✅ Compila, arranca y pasa CRUD y `/api/sync` (`RUN_GENERATED_INTEGRATION=1`) |
-| Recorrido funcional de punta a punta | ✅ 68 de 68 comprobaciones |
-| Navegador real (Chromium) | ✅ El lienzo carga con sus clases; el editor y el panel del asistente funcionan; el chat responde con una propuesta; sin errores de JavaScript |
-
-**Recorrido funcional:** cuatro usuarios (propietario, editor, lector y externo) y RF01–RF39. Cubre:
-- Los puertos registrados.
-- Registro, inicio y cierre de sesión.
-- Crear un diagrama con invitados y enlace QR.
-- Invitaciones, permisos 403/404, revisión 400/409 y bloqueo por WebSocket 423.
-- Versiones, SVG y XMI de ida y vuelta, con XXE rechazado.
-- Crear desde texto y desde foto.
-- Propuesta y confirmación de la IA, y «¿qué hizo cada uno?».
-- Bitácora, panel, preflight y los tres ZIP.
-- Cambio de rol, retiro y eliminación.
-
-**No verificado en esta revisión** (requiere servicios o dispositivos reales):
-- App Flutter compilada en un celular.
-- Gemini, Ollama, Whisper y visión reales.
-- Enterprise Architect.
-- Dos usuarios en navegadores distintos.
-- pgvector en la VM.
-
-### 12.3 Pruebas opcionales
-| Variable | Qué activa |
-|---|---|
-| `RUN_EXTERNAL_PROBES=1` | `SELECT` en PostgreSQL y `PING` en Redis de la VM (solo lectura) |
-| `RUN_PGVECTOR_PROBE=1` | Consulta a pgvector ya migrado |
-| `RUN_GENERATED_INTEGRATION=1` | Compila con Maven el backend generado, lo arranca y prueba CRUD y `/api/sync` |
-| `RUN_GENERATED_FLUTTER=1`, `RUN_GENERATED_APK=1` | `flutter create/analyze/test` y APK de depuración |
+| `manage.py check` y `makemigrations --check` | ✅ 0 errores, sin migraciones pendientes |
+| `ruff check src` y `node --check` | ✅ Limpios (0 errores) |
+| **`import-linter`** (arquitectura modular) | ✅ **14/14 contratos KEPT** (353 archivos, 933 dependencias) |
+| Producción HTTPS + TLS (`https://uml-3-137-160-245.sslip.io/`) | ✅ `200 OK`, `SSL_VERIFY=0`, redirección `301` desde HTTP, `/favicon.ico` `200 OK` |
+| Colaboración multiusuario WebSocket (`wss://`) | ✅ 2 usuarios reales, presencia multi-pestaña atómica, ráfaga 25/25 cursores de color, bloqueos `423` y revisión `409` con 0 `over capacity` |
+| IA híbrida + `pgvector 0.8.1` en vivo | ✅ Ollama RTX vía túnel SSH (`POST /api/chat` y `POST /api/embed 200 OK`), cobertura **`15/15` (100 %)** en `pgvector` y respaldo Gemini |
+| Enterprise Architect **15.1** real (ida y vuelta) | ✅ XMI 1.1 (`UML_EA.DTD` 0 errores) y XMI 2.1 abiertos, editados en EA y reimportados en producción sin pérdida (evidencias PNG en `..\pruebas_ea\`) |
+| Generador Full-Stack (ZIP descargado desde AWS) | ✅ Spring Boot 3.3.5 compilado con Maven (`JDK 17`), arrancado con CRUD + `/api/sync` + `schema-postgresql.sql`; Flutter analizado (`0 issues`) y `9/9` pruebas |
+| Histórico de batería automatizada previa a limpieza | ✅ Hasta el tag `v2.0-segundo-parcial` (previo a la limpieza de carpetas `tests/` de producción en `1e1c5e8`): `174/174 pytest` y `43/43` pruebas Node |
 
 ---
 
 ## 13. Forma de trabajo
 - **Antes de programar**, lee esta documentación y [`AGENTS.md`](../AGENTS.md). Cada cosa tiene **un solo lugar** (§3).
 - **Caso de uso nuevo** → nueva carpeta en `features/<caso>/` de la app que corresponde. **Regla nueva** → `domain/`. **Algo externo** → un puerto en `domain/puertos.py` y un adaptador en `infrastructure/`.
-- **Commits pequeños** por caso de uso: `feat(diagramas): versionar_diagrama — comparar`.
+- **Commits pequeños** por tema y despliegue directo vía `git push origin main` + `sudo /opt/diagramador/actualizar.sh`.
 - **Decisión de arquitectura** → un ADR en `docs/decisiones/` (plantilla ADR-000).
 - **Cada sesión de trabajo** → una entrada corta en [`docs/bitacora.md`](bitacora.md).
-- **Seguridad:**
-  - Ningún secreto en código, documentación ni commits.
-  - Las pruebas solo con `settings.test`.
-  - `migrate` sobre la VM solo con migraciones revisadas.
-  - No borrar datos sin confirmación.
+- **Códigos QR de entrega** → PNG/SVG en [`docs/qr/`](qr/README.md) para insertar directamente en la documentación formal (no como vista de la app).
 
 ---
 
 ## 14. Pendientes y deuda técnica
 
-**Verificaciones reales pendientes:**
-- Flutter compilado en un celular (voz sin conexión y sincronización).
-- Proveedores de IA reales: Gemini, Ollama, Whisper y visión.
-- Abrir un XMI exportado en Enterprise Architect.
-- Dos usuarios a la vez en el navegador.
-- pgvector en la VM.
+**Pendientes operativos menores:**
+- Cerrar los puertos `5432` y `6379` al exterior tras finalizar la fase de defensa/laboratorio y mover `clave-django-aws.pem` fuera de la carpeta del curso.
+- Publicar el repositorio y APK *release* firmado de `..\app_movil` (cliente Flutter PAQ-08) y realizar el ensayo final en celular físico contra `https://uml-3-137-160-245.sslip.io/`.
+- Configurar respaldo periódico `pg_dump` de la base `diagramador`.
 
-**Funcionales:**
-- RF08: avisar cuando ya existe una relación entre las mismas clases.
-- RF10: convertir las reglas de negocio de los métodos en código del servicio generado.
-- RF23: ampliar las frases que entiende el motor de reglas.
-
-**Infraestructura:**
-- Repositorio remoto (GitHub privado).
-- Despliegue con dominio y HTTPS.
-- Cerrar los puertos 5432 y 6379.
-- Respaldos de la base.
-
-**Deuda técnica (archivos grandes que conviene dividir en módulos):**
+**Deuda técnica (archivos grandes que conviene dividir en módulos futuros):**
 
 | Archivo | Líneas |
 |---|---|

@@ -171,3 +171,10 @@ El historial de la migración (16 y 17 de diciembre) está en `_archivo/2026-12-
 - **Telemetría IA Híbrida y `pgvector` (`asistente_ia` + `inicio`):** métricas reales de balance Local (Ollama RTX) vs Nube (Gemini), tasa de adopción de propuestas y cobertura de vectores nativos en PostgreSQL + acción POST **«Reindexar pgvector ahora»** en `/administracion/?tab=config`.
 - **IA visible + Vista previa fantasma en el lienzo (`lienzo.html`, `asistente_editor.js`, `lienzo.css`):** chip superior reactivo (`IA · RTX Local` vs `IA · Gemini Nube`) y previsualización visual translúcida/punteada de clases nuevas, relaciones y nodos modificados/eliminados antes de confirmar cualquier propuesta IA.
 - **Verificación local:** `manage.py check` 0 issues, `ruff check src` limpio, `node --check asistente_editor.js` 0 errores, `makemigrations --check` sin pendientes, **`import-linter` 14/14 contratos KEPT**.
+
+
+## 18-12-2026 · HTTPS Let's Encrypt, presencia atómica Redis, retiro de ficha QR web y actualización documental
+- **Colaboración en tiempo real (`41ad46f`):** presencia atómica por canal (`HSET`/`HDEL` en Redis) para tolerar multi-pestaña, cursores sin SQL por frame + `capacity: 1500` (0 `over capacity`), heartbeat `PING_PRESENCIA` y contraste mejorado del chip IA en modo claro.
+- **Favicon SVG y modo claro (`b747794`):** favicon oficial en `base.html`, `informe_qa.html` y `/favicon.ico` en Nginx; contraste claro en vista previa IA, informe QA y telemetría admin.
+- **HTTPS real con Let's Encrypt:** dominio `https://uml-3-137-160-245.sslip.io/` con certificado válido hasta 18-03-2027, renovación automática `certbot.timer`, redirección `:80 → :443` y `DJANGO_USAR_HTTPS=true` (desbloqueando micrófono, cámara móvil, Web Push y `app_movil`).
+- **Retiro de `/ficha-qr/` de la web y QR en `docs/qr/`:** se eliminó la pantalla artificial de ficha QR del menú/rutas web (conservando el QR de compartir cada diagrama en `colaboracion`) y se generaron los códigos QR oficiales en alta resolución (`PNG`/`SVG`) en `docs/qr/` para la documentación formal; actualizado `docs/DOCUMENTACION.md` al estado real.

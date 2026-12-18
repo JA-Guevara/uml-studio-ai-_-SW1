@@ -211,11 +211,5 @@ VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@diagramador.local")
 
-# --- Enlaces públicos para la ficha de entrega con QR ---
-PROYECTO_REPOSITORIO_URL = os.environ.get("PROYECTO_REPOSITORIO_URL", "")
-PROYECTO_DOCUMENTACION_URL = os.environ.get("PROYECTO_DOCUMENTACION_URL", "")
-PROYECTO_DEMO_URL = os.environ.get("PROYECTO_DEMO_URL", "")
-PROYECTO_APK_URL = os.environ.get("PROYECTO_APK_URL", "")
-
 # --- API Móvil v1 (Bearer Token SHA-256) ---
 TOKEN_MOVIL_DIAS = int(os.environ.get("TOKEN_MOVIL_DIAS", "30"))

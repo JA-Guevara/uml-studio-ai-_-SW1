@@ -49,15 +49,6 @@ def obtener_contexto_administracion(busqueda: str = "") -> dict:
                 {"clave": "Transcripción de voz", "valor": getattr(settings, "AI_TRANSCRIPTION_MODEL", "whisper") if salud_ia.get("whisper_disponible") else "Solo navegador (Web Speech)", "ok": bool(salud_ia.get("whisper_disponible"))},
             ],
         },
-        {
-            "grupo": "Enlaces públicos de entrega (Ficha QR / PDF)",
-            "items": [
-                {"clave": "PROYECTO_DEMO_URL", "valor": getattr(settings, "PROYECTO_DEMO_URL", "") or "Sin configurar (usa URL actual)", "ok": bool(getattr(settings, "PROYECTO_DEMO_URL", ""))},
-                {"clave": "PROYECTO_REPOSITORIO_URL", "valor": getattr(settings, "PROYECTO_REPOSITORIO_URL", "") or "Sin configurar en .env", "ok": bool(getattr(settings, "PROYECTO_REPOSITORIO_URL", ""))},
-                {"clave": "PROYECTO_DOCUMENTACION_URL", "valor": getattr(settings, "PROYECTO_DOCUMENTACION_URL", "") or "Sin configurar en .env", "ok": bool(getattr(settings, "PROYECTO_DOCUMENTACION_URL", ""))},
-                {"clave": "PROYECTO_APK_URL", "valor": getattr(settings, "PROYECTO_APK_URL", "") or "Sin configurar en .env", "ok": bool(getattr(settings, "PROYECTO_APK_URL", ""))},
-            ],
-        },
     ]
 
     return {

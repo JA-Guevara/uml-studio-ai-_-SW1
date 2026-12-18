@@ -1,4 +1,4 @@
-"""Vistas de inicio, ping de latencia y Ficha de Entrega con QR."""
+"""Vistas de inicio y ping de latencia."""
 from __future__ import annotations
 
 from django.http import JsonResponse
@@ -70,13 +70,6 @@ def mostrar_inicio(request):
     if request.user.is_authenticated:
         contexto.update(services.obtener_resumen_espacio_trabajo(request.user))
     return render(request, "inicio/inicio.html", contexto)
-
-
-def ficha_entrega_qr(request):
-    """Ficha pública imprimible con códigos QR para defensa y entrega del proyecto."""
-    base_url = request.build_absolute_uri("/").rstrip("/")
-    contexto = services.obtener_ficha_entrega_qr(base_url, usuario=request.user)
-    return render(request, "inicio/ficha_qr.html", contexto)
 
 
 def ping(request):
