@@ -22,3 +22,5 @@
 | [017](ADR-017-capas-entre-apps-y-puertos.md) | Capas entre apps y puertos registrados (sin ciclos) | Aceptada |
 
 Plantilla para una decisión nueva: [ADR-000](ADR-000-plantilla.md). Las versiones anteriores de 001 y 004 están en `../_archivo/2026-10-plan-autenticacion-v1/arquitectura/decisiones/`.
+
+- [ADR-018 — Integración móvil por API versionada y visor de lectura](ADR-018-movil-integracion.md)

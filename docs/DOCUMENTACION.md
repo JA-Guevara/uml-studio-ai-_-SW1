@@ -1,7 +1,7 @@
 # Diagramador UML colaborativo — Documentación técnica
 
 **Ingeniería de Software I · UAGRM · 2-2026 · Mesa examinadora**
-**Versión del documento:** 17-12-2026. Describe el código tal como está en `Mesa Examinadora\Proyecto`. Las tablas de rutas, modelos y API se generaron leyendo el proyecto.
+**Versión del documento:** 17-12-2026. Describe el código tal como está en `Mesa Examinadora\Proyecto_Parciales\Proyecto`. Las tablas de rutas, modelos y API se generaron leyendo el proyecto.
 
 ---
 
@@ -187,15 +187,19 @@ autenticacion                              ← usuarios
 
 ```
 Mesa Examinadora\
-├── Proyecto\                ← este repositorio
-│   ├── manage.py · pyproject.toml · .env.example · .gitignore
-│   ├── README.md · AGENTS.md · CLAUDE.md
-│   ├── deploy\              ← nginx, systemd y verificar_entrega.ps1
-│   ├── docs\                ← esta documentación, decisiones (ADR) y bitácora
-│   ├── src\diagramador\     ← el código (paquete instalable)
-│   ├── tests\               ← pruebas transversales: conexiones reales (opcionales) y capa de canales
-│   └── venv\                ← entorno virtual (fuera de git)
-└── ia-local\                ← IA local (Ollama + modelos), FUERA del repositorio
+├── Proyecto_Principal\          ← proyecto principal de la materia (aparte)
+└── Proyecto_Parciales\
+    ├── Proyecto\                ← este repositorio (Django)
+    │   ├── manage.py · pyproject.toml · .env.example · .gitignore
+    │   ├── README.md · AGENTS.md · CLAUDE.md
+    │   ├── deploy\              ← nginx y systemd
+    │   ├── docs\                ← esta documentación, decisiones (ADR) y bitácora
+    │   ├── src\diagramador\     ← el código (paquete instalable)
+    │   ├── tests\               ← pruebas transversales: conexiones reales (opcionales) y capa de canales
+    │   └── venv\                ← entorno virtual (fuera de git)
+    ├── app_movil\               ← app Flutter del diagramador (consume la API de Django)
+    ├── ia-local\                ← IA local (Ollama + modelos), FUERA del repositorio
+    └── pruebas_ea\              ← archivos XMI de prueba con Enterprise Architect
 ```
 
 Código (`src/diagramador/`, sin `__init__.py`, migraciones ni librerías de terceros):
@@ -631,7 +635,7 @@ Si no se define, se usa `openai_compatible` cuando hay `AI_API_KEY` y `AI_BASE_U
 
 **Regla:** la IA **propone** y el sistema **decide**; nada se aplica sin confirmación.
 
-### 8.4 IA local en la PC (`Mesa Examinadora\ia-local`)
+### 8.4 IA local en la PC (`Mesa Examinadora\Proyecto_Parciales\ia-local`)
 Está **fuera del repositorio**, igual que PostgreSQL. Los scripts:
 
 | Script | Para qué |
@@ -678,7 +682,7 @@ Ambientes (`DJANGO_SETTINGS_MODULE`):
 
 ### 10.1 Primera vez (Windows)
 ```powershell
-cd "D:\Uagrm\2 - 2026\Ingenieria de Software I\Mesa Examinadora\Proyecto"
+cd "D:\Uagrm\2 - 2026\Ingenieria de Software I\Mesa Examinadora\Proyecto_Parciales\Proyecto"
 py -3.12 -m venv venv
 .\venv\Scripts\python.exe -m pip install -e ".[dev]"
 Copy-Item .env.example .env        # completar DJANGO_SECRET_KEY, DATABASE_URL, REDIS_URL...
@@ -846,3 +850,7 @@ En un archivo grande, dividir significa separar por responsabilidad: por ejemplo
 - **ADR-017:** capas entre apps y puertos registrados.
 
 Historial de documentos anteriores, solo como referencia: `docs/_archivo/`.
+
+
+## 16. PAQ-08 — Cliente móvil de seguimiento
+El cliente Flutter vive en `../app_movil` (no confundir con Flutter generado por PAQ-06). La API de Django Ninja está montada en `/api/movil/v1` y se documenta en `/api/movil/v1/docs`; la capa `movil` solo consume API públicas de las apps inferiores. El contrato móvil actualizado y la matriz de reutilización están en `../app_movil/DOCUMENTACION.md` y `../app_movil/MIGRACION_PARCIALSW.md`. Se añadieron rutas de salud, comparación de versiones y cambio de contraseña, detalle con equipo y modelo UML; los reintentos del chat se registran por identificador local. No se ejecutaron migraciones sobre la VM. Véase ADR-018.
