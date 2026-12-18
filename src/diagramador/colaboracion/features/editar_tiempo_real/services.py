@@ -1,15 +1,9 @@
 """Servicios de estado en tiempo real (presencia en sala y bloqueos por elemento)."""
 from __future__ import annotations
 
-from django.core.cache import cache
-
 from diagramador.colaboracion import api as colab_api
 from diagramador.colaboracion.domain.reglas import color_para_usuario
 from diagramador.colaboracion.infrastructure import bloqueos as gestor_bloqueos
-
-
-def _clave_presencia(diagrama_id: str) -> str:
-    return f"diagramador:presencia:{diagrama_id}"
 
 
 def verificar_acceso_ws(usuario, diagrama_id: str) -> str | None:
@@ -18,31 +12,42 @@ def verificar_acceso_ws(usuario, diagrama_id: str) -> str | None:
     return colab_api.rol_de(usuario.id, diagrama_id)
 
 
-def registrar_presencia(diagrama_id: str, usuario, rol: str) -> list[dict]:
-    clave = _clave_presencia(diagrama_id)
-    mapa: dict[str, dict] = cache.get(clave) or {}
+def registrar_presencia(
+    diagrama_id: str,
+    usuario,
+    rol: str,
+    *,
+    channel_name: str = "",
+) -> list[dict]:
     uid = str(usuario.id)
-    mapa[uid] = {
+    datos = {
         "usuario_id": uid,
         "nombre": getattr(usuario, "nombre", "") or getattr(usuario, "correo", "Usuario"),
         "rol": rol,
         "color": color_para_usuario(uid),
     }
-    cache.set(clave, mapa, timeout=3600)
-    return list(mapa.values())
+    return gestor_bloqueos.registrar_canal_presencia(
+        diagrama_id,
+        channel_name or uid,
+        datos,
+    )
 
 
-def eliminar_presencia(diagrama_id: str, usuario_id: str) -> list[dict]:
-    clave = _clave_presencia(diagrama_id)
-    mapa: dict[str, dict] = cache.get(clave) or {}
-    mapa.pop(str(usuario_id), None)
-    cache.set(clave, mapa, timeout=3600)
-    return list(mapa.values())
+def eliminar_presencia(
+    diagrama_id: str,
+    usuario_id: str,
+    *,
+    channel_name: str = "",
+) -> list[dict]:
+    return gestor_bloqueos.eliminar_canal_presencia(
+        diagrama_id,
+        channel_name or str(usuario_id),
+        usuario_id_fallback=str(usuario_id),
+    )
 
 
 def obtener_presencia(diagrama_id: str) -> list[dict]:
-    mapa: dict[str, dict] = cache.get(_clave_presencia(diagrama_id)) or {}
-    return list(mapa.values())
+    return gestor_bloqueos.listar_presencia_activa(diagrama_id)
 
 
 def intentar_bloquear(diagrama_id: str, elemento_id: str, usuario) -> tuple[bool, dict]:

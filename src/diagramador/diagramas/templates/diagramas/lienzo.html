@@ -106,6 +106,7 @@
             </template>
             <span class="chat-avatar" x-show="conectados.length === 0" x-text="iniciales(usuarioActual?.nombre || 'U')"></span>
             <span class="presencia-usuarios-btn__mas" x-show="conectados.length > 4" x-text="'+' + (conectados.length - 4)"></span>
+            <span class="presencia-usuarios-btn__conteo" x-text="Math.max(conectados.length, 1)"></span>
           </button>
           <div class="menu-desplegable__panel" x-show="abierto" x-transition.origin.top.right x-cloak role="menu" style="min-width:265px;">
             <div class="menu-desplegable__titulo" x-text="'Conectados en vivo (' + Math.max(conectados.length, 1) + ')'"></div>
@@ -572,16 +573,6 @@
         </defs>
         <g :transform="'translate(' + panX + ',' + panY + ') scale(' + zoom + ')'">
           <g x-ref="capaSvg"></g>
-          <g class="svg-fantasma-ia" pointer-events="none">
-            <template x-for="rel in (vistaPreviaPropuestaIa()?.relacionesNuevas || [])" :key="rel.key">
-              <g>
-                <line :x1="rel.x1" :y1="rel.y1" :x2="rel.x2" :y2="rel.y2"
-                      stroke="#34d399" stroke-width="2.2" stroke-dasharray="7 5" stroke-opacity="0.9"/>
-                <text :x="rel.mx" :y="rel.my" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="700"
-                      x-text="'✦ ' + rel.etiqueta"></text>
-              </g>
-            </template>
-          </g>
           <rect x-show="marcoSeleccion?.movio" :x="_marcoRect().x" :y="_marcoRect().y"
                 :width="_marcoRect().w" :height="_marcoRect().h"
                 fill="var(--color-primario-suave)" fill-opacity="0.35" stroke="var(--color-primario)"

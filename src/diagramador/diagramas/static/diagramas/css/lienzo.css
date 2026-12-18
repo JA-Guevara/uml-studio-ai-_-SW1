@@ -1268,10 +1268,26 @@
   background: rgba(16, 185, 129, 0.16) !important;
   color: #6ee7b7 !important;
 }
+:root[data-theme="light"] .presencia-chip--ia-local {
+  border-color: rgba(5, 150, 105, 0.55) !important;
+  background: rgba(16, 185, 129, 0.14) !important;
+  color: #047857 !important;
+}
 .presencia-chip--ia-nube {
   border-color: rgba(56, 189, 248, 0.65) !important;
   background: rgba(56, 189, 248, 0.14) !important;
   color: #7dd3fc !important;
+}
+:root[data-theme="light"] .presencia-chip--ia-nube {
+  border-color: rgba(2, 132, 199, 0.55) !important;
+  background: rgba(14, 165, 233, 0.14) !important;
+  color: #0369a1 !important;
+}
+.presencia-usuarios-btn__conteo {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--color-texto);
+  padding: 0 5px 0 3px;
 }
 .lienzo-aviso-ia {
   position: absolute;

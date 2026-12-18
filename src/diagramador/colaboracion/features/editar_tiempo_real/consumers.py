@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import math
+import time
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from diagramador.colaboracion.domain.reglas import color_para_usuario
 from diagramador.colaboracion.features.editar_tiempo_real import services
+
+_TTL_VERIFICACION_ACCESO_S = 10.0
 
 
 class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
@@ -32,12 +35,13 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
         self.nombre = getattr(self.usuario, "nombre", "") or getattr(
             self.usuario, "correo", "Usuario"
         )
+        self._ultimo_check_acceso = time.monotonic()
 
         await self.channel_layer.group_add(self.grupo, self.channel_name)
         await self.accept()
 
         conectados = await database_sync_to_async(services.registrar_presencia)(
-            self.diagrama_id, self.usuario, self.rol
+            self.diagrama_id, self.usuario, self.rol, channel_name=self.channel_name
         )
         bloqueos = await database_sync_to_async(services.snapshot_bloqueos)(self.diagrama_id)
 
@@ -53,21 +57,23 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
     async def disconnect(self, close_code: int) -> None:
         if not hasattr(self, "usuario_id"):
             return
-        liberados = await database_sync_to_async(services.liberar_al_desconectar)(
-            self.diagrama_id, self.usuario_id
-        )
-        for elem_id in liberados:
-            await self.channel_layer.group_send(
-                self.grupo,
-                {
-                    "type": "elemento.desbloqueado",
-                    "elemento_id": elem_id,
-                    "usuario_id": self.usuario_id,
-                },
-            )
         conectados = await database_sync_to_async(services.eliminar_presencia)(
-            self.diagrama_id, self.usuario_id
+            self.diagrama_id, self.usuario_id, channel_name=self.channel_name
         )
+        sigue_activo = any(str(p.get("usuario_id")) == self.usuario_id for p in conectados)
+        if not sigue_activo:
+            liberados = await database_sync_to_async(services.liberar_al_desconectar)(
+                self.diagrama_id, self.usuario_id
+            )
+            for elem_id in liberados:
+                await self.channel_layer.group_send(
+                    self.grupo,
+                    {
+                        "type": "elemento.desbloqueado",
+                        "elemento_id": elem_id,
+                        "usuario_id": self.usuario_id,
+                    },
+                )
         bloqueos = await database_sync_to_async(services.snapshot_bloqueos)(self.diagrama_id)
         await self.channel_layer.group_send(
             self.grupo,
@@ -80,13 +86,14 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_discard(self.grupo, self.channel_name)
 
     async def receive_json(self, content: dict, **kwargs) -> None:
-        if not await self._refrescar_acceso():
-            return
         if not isinstance(content, dict) or not isinstance(content.get("tipo"), str):
             await self.send_json({"tipo": "ERROR", "mensaje": "Mensaje WebSocket inválido."})
             return
         tipo = content["tipo"].upper()
+
         if tipo == "CURSOR":
+            if not await self._refrescar_acceso(forzar=False):
+                return
             try:
                 x, y = float(content.get("x", 0)), float(content.get("y", 0))
                 if not math.isfinite(x) or not math.isfinite(y):
@@ -106,6 +113,25 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
                     "y": y,
                 },
             )
+            return
+
+        if tipo == "PING_PRESENCIA":
+            if not await self._refrescar_acceso(forzar=True):
+                return
+            conectados = await database_sync_to_async(services.registrar_presencia)(
+                self.diagrama_id, self.usuario, self.rol, channel_name=self.channel_name
+            )
+            bloqueos = await database_sync_to_async(services.snapshot_bloqueos)(self.diagrama_id)
+            await super().send_json(
+                {
+                    "tipo": "PRESENCIA",
+                    "conectados": conectados,
+                    "bloqueos": bloqueos,
+                }
+            )
+            return
+
+        if not await self._refrescar_acceso(forzar=True):
             return
 
         if tipo == "LOCK_ELEMENT":
@@ -173,7 +199,9 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
     async def cursor_movido(self, event: dict) -> None:
         if event.get("usuario_id") == self.usuario_id:
             return
-        await self.send_json(
+        if not await self._refrescar_acceso(forzar=False):
+            return
+        await super().send_json(
             {
                 "tipo": "CURSOR",
                 "usuario_id": event.get("usuario_id"),
@@ -203,8 +231,12 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
             }
         )
 
-    async def _refrescar_acceso(self) -> bool:
+    async def _refrescar_acceso(self, *, forzar: bool = True) -> bool:
+        ahora = time.monotonic()
+        if not forzar and (ahora - getattr(self, "_ultimo_check_acceso", 0.0)) < _TTL_VERIFICACION_ACCESO_S:
+            return True
         rol = await database_sync_to_async(services.verificar_acceso_ws)(self.usuario, self.diagrama_id)
+        self._ultimo_check_acceso = ahora
         if not rol:
             await self.channel_layer.group_discard(self.grupo, self.channel_name)
             await self.close(code=4403)
@@ -218,12 +250,14 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
                     })
             self.rol = rol
             self.puede_editar = rol in {"propietario", "editor"}
-            await database_sync_to_async(services.registrar_presencia)(self.diagrama_id, self.usuario, rol)
+            await database_sync_to_async(services.registrar_presencia)(
+                self.diagrama_id, self.usuario, rol, channel_name=self.channel_name
+            )
         return True
 
     async def send_json(self, content, close=False):
         # Una sesión abierta no autoriza a recibir cambios después de retirar el acceso.
-        if await self._refrescar_acceso():
+        if await self._refrescar_acceso(forzar=True):
             await super().send_json(content, close=close)
 
     async def diagrama_actualizado(self, event: dict) -> None:

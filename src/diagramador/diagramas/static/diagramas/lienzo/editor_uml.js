@@ -143,6 +143,9 @@ document.addEventListener('alpine:init', () => {
       this.medirLatencia();
       setInterval(() => this.medirLatencia(), 25000);
       setInterval(() => this.limpiarCursoresInactivos(), 3000);
+      setInterval(() => {
+        if (this.wsConectado) this.enviarWs({ tipo: 'PING_PRESENCIA' });
+      }, 25000);
       this.consultarSaludIa();
       if (new URLSearchParams(window.location.search).get('foto') === '1') {
         this.canalChat = 'privado';
@@ -235,11 +238,18 @@ document.addEventListener('alpine:init', () => {
       } else if (ev.tipo === 'BLOQUEO_RECHAZADO') {
         window.mostrarToast('warning', `${ev.bloqueado_por?.nombre || 'Otro colaborador'} está editando este elemento.`);
       } else if (ev.tipo === 'CURSOR' && String(ev.usuario_id) !== String(this.usuarioActual.id)) {
-        const color = this.colorColaborador(ev.usuario_id, ev.color);
+        const uid = String(ev.usuario_id);
+        const color = this.colorColaborador(uid, ev.color);
+        if (!(this.conectados || []).some((p) => String(p.usuario_id) === uid)) {
+          this.conectados = [
+            ...(this.conectados || []),
+            { usuario_id: uid, nombre: ev.nombre || 'Colaborador', rol: ev.rol || 'editor', color },
+          ];
+        }
         this.cursoresRemotos = {
           ...this.cursoresRemotos,
-          [ev.usuario_id]: {
-            usuario_id: ev.usuario_id,
+          [uid]: {
+            usuario_id: uid,
             nombre: ev.nombre || 'Colaborador',
             color,
             rol: ev.rol || '',
@@ -407,7 +417,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     limpiarCursoresInactivos() {
-      const limite = Date.now() - 12000;
+      const limite = Date.now() - 25000;
       const actuales = this.cursoresRemotos || {};
       let cambio = false;
       const vigentes = {};
@@ -976,6 +986,21 @@ document.addEventListener('alpine:init', () => {
           stroke: 'var(--color-primario-hover)', 'stroke-width': 2.2, 'stroke-dasharray': '6,4',
           'marker-end': 'url(#m-flecha-sel)', style: 'pointer-events:none;',
         }));
+      }
+
+      const vpIa = typeof this.vistaPreviaPropuestaIa === 'function' ? this.vistaPreviaPropuestaIa() : null;
+      if (vpIa && Array.isArray(vpIa.relacionesNuevas)) {
+        vpIa.relacionesNuevas.forEach((rel) => {
+          frag.appendChild(crear('line', {
+            x1: rel.x1, y1: rel.y1, x2: rel.x2, y2: rel.y2,
+            stroke: '#34d399', 'stroke-width': 2.2, 'stroke-dasharray': '7,5', 'stroke-opacity': 0.9,
+            style: 'pointer-events:none;',
+          }));
+          frag.appendChild(crear('text', {
+            x: rel.mx, y: rel.my, 'text-anchor': 'middle', fill: '#10b981',
+            'font-size': 11, 'font-weight': 700, style: 'pointer-events:none;',
+          }, `✦ ${rel.etiqueta}`));
+        });
       }
 
       capa.replaceChildren(frag);
@@ -1929,15 +1954,34 @@ document.addEventListener('alpine:init', () => {
       this.arrastrando = {startX: e.clientX, startY: e.clientY, base, ancla: item.id, posiciones: {}, movio: false};
     },
 
+    _emitirCursor(e, forzar = false) {
+      if (!this.wsConectado || !this.$refs?.zonaLienzo) return;
+      const ahora = Date.now();
+      if (!forzar && ahora - this._timerCursor < 65) return;
+      const rect = this.$refs.zonaLienzo.getBoundingClientRect();
+      const dentro =
+        this.$refs.zonaLienzo.contains(e.target) ||
+        (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom);
+      if (!dentro) return;
+      this._timerCursor = ahora;
+      const p = this._coordsLienzo(e);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        this.enviarWs({ tipo: 'CURSOR', x: Math.round(p.x), y: Math.round(p.y) });
+      }
+    },
+
     iniciarArrastreClase(e, c) {
+      this._emitirCursor(e, true);
       this._iniciarArrastre(e, 'clase', c);
     },
 
     iniciarArrastreNota(e, n) {
+      this._emitirCursor(e, true);
       this._iniciarArrastre(e, 'nota', n);
     },
 
     iniciarPan(e, forzar = false) {
+      this._emitirCursor(e, true);
       if (!forzar && e.target !== this.$refs.svgLienzo) return;
       if (!forzar && !this._quierePan(e) && this.herramienta.startsWith('rel:') && e.pointerType !== 'touch') return;
       if (!this._iniciarGesto(e)) return;
@@ -1951,6 +1995,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     moverPuntero(e) {
+      this._emitirCursor(e);
       if (this.punteroActivo !== null && !this._esPuntero(e)) return;
       if (this.conexionBorrador) {
         const p = this._coordsLienzo(e);
@@ -1990,12 +2035,6 @@ document.addEventListener('alpine:init', () => {
         m.x2 = p.x; m.y2 = p.y;
         m.movio ||= Math.hypot(e.clientX - m.inicioX, e.clientY - m.inicioY) >= 4;
         return;
-      }
-      const ahora = Date.now();
-      if (this.wsConectado && this.$refs?.zonaLienzo?.contains(e.target) && ahora - this._timerCursor > 70) {
-        this._timerCursor = ahora;
-        const p = this._coordsLienzo(e);
-        this.enviarWs({tipo: 'CURSOR', x: Math.round(p.x), y: Math.round(p.y)});
       }
     },
 

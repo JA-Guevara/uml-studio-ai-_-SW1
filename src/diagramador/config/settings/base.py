@@ -98,7 +98,11 @@ PGVECTOR_ENABLED = _env_bool("PGVECTOR_ENABLED", default=False)
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [host_redis_channels(REDIS_URL)]},
+        "CONFIG": {
+            "hosts": [host_redis_channels(REDIS_URL)],
+            "capacity": 1500,
+            "expiry": 15,
+        },
     }
 }
 
