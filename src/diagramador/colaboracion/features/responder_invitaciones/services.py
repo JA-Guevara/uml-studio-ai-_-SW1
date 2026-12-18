@@ -16,6 +16,7 @@ from diagramador.colaboracion.infrastructure.models import (
     Notificacion,
     SuscripcionPush,
 )
+from diagramador.colaboracion.infrastructure.notificaciones_ws import emitir_notificacion_ws
 from diagramador.diagramas import api as diagramas_api
 
 
@@ -51,6 +52,24 @@ def listar_bandeja(usuario) -> dict:
     }
 
 
+def obtener_invitacion_por_token(token: str) -> dict:
+    inv = InvitacionColaboracion.objects.filter(token=(token or "").strip()).first()
+    if not inv:
+        raise InvitacionInvalida("El enlace de invitación no existe o ya no es válido.")
+    validar_invitacion_activa(inv.estado, inv.expira_en, timezone.now())
+    diagrama = diagramas_api.obtener_diagrama_resumen(inv.diagrama_id)
+    if not diagrama:
+        raise InvitacionInvalida("El diagrama asociado ya no está disponible.")
+    remitente = auth_api.listar_datos_publicos([inv.invitado_por_id]).get(
+        str(inv.invitado_por_id), {"nombre": "Usuario"}
+    )
+    return {
+        "invitacion": inv,
+        "diagrama": diagrama,
+        "remitente": remitente,
+    }
+
+
 def _obtener_invitacion_del_usuario(usuario, invitacion_id) -> InvitacionColaboracion:
     inv = InvitacionColaboracion.objects.filter(
         Q(usuario_invitado_id=usuario.id) | Q(correo_destino__iexact=usuario.correo),
@@ -80,13 +99,23 @@ def aceptar_invitacion(usuario, invitacion_id) -> dict:
     inv.save(update_fields=["usuario_invitado_id", "estado", "fecha_respuesta"])
 
     nombre_usr = getattr(usuario, "nombre", "") or usuario.correo
+    titulo_ac = f"{nombre_usr} aceptó colaborar en «{diagrama['titulo']}»"
+    cuerpo_ac = f"Se unió con el rol de {inv.rol.title()}."
+    enlace_ac = f"/diagramas/{diagrama['slug']}/"
     Notificacion.objects.create(
         usuario_id=inv.invitado_por_id,
         diagrama_id=inv.diagrama_id,
         tipo=Notificacion.TIPO_INVITACION,
-        titulo=f"{nombre_usr} aceptó colaborar en «{diagrama['titulo']}»",
-        cuerpo=f"Se unió con el rol de {inv.rol.title()}.",
-        enlace=f"/diagramas/{diagrama['slug']}/",
+        titulo=titulo_ac,
+        cuerpo=cuerpo_ac,
+        enlace=enlace_ac,
+    )
+    emitir_notificacion_ws(
+        inv.invitado_por_id,
+        titulo=titulo_ac,
+        cuerpo=cuerpo_ac,
+        enlace=enlace_ac,
+        tipo=Notificacion.TIPO_INVITACION,
     )
 
     colab_api.evento_colaboracion.send(

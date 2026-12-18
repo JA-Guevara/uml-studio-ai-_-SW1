@@ -47,7 +47,14 @@ def obtener_presencia(diagrama_id: str) -> list[dict]:
 
 def intentar_bloquear(diagrama_id: str, elemento_id: str, usuario) -> tuple[bool, dict]:
     nombre = getattr(usuario, "nombre", "") or getattr(usuario, "correo", "Usuario")
-    return gestor_bloqueos.adquirir_bloqueo(diagrama_id, elemento_id, str(usuario.id), nombre)
+    uid = str(usuario.id)
+    return gestor_bloqueos.adquirir_bloqueo(
+        diagrama_id,
+        elemento_id,
+        uid,
+        nombre,
+        color=color_para_usuario(uid),
+    )
 
 
 def desbloquear(diagrama_id: str, elemento_id: str, usuario_id: str) -> bool:

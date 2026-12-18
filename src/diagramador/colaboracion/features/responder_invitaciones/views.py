@@ -66,6 +66,33 @@ def resumen_notificaciones_view(request: HttpRequest) -> JsonResponse:
     })
 
 
+def ver_invitacion_token_view(request: HttpRequest, token: str) -> HttpResponse:
+    """Abre una invitación directa por enlace (con o sin sesión iniciada)."""
+    try:
+        datos = services.obtener_invitacion_por_token(token)
+    except InvitacionInvalida as exc:
+        messages.error(request, str(exc))
+        return redirect("colaboracion:mis_invitaciones" if request.user.is_authenticated else "inicio:inicio")
+
+    inv = datos["invitacion"]
+    correo_coincide = (
+        request.user.is_authenticated
+        and (
+            str(inv.usuario_invitado_id or "") == str(request.user.id)
+            or inv.correo_destino.lower() == (getattr(request.user, "correo", "") or "").lower()
+        )
+    )
+    return render(
+        request,
+        "colaboracion/invitacion_token.html",
+        {
+            **datos,
+            "correo_coincide": correo_coincide,
+            "ruta_actual": request.get_full_path(),
+        },
+    )
+
+
 @login_required
 @require_POST
 def aceptar_invitacion_view(request: HttpRequest, invitacion_id) -> HttpResponse:
@@ -93,6 +120,8 @@ def rechazar_invitacion_view(request: HttpRequest, invitacion_id) -> HttpRespons
 @require_POST
 def marcar_leida_view(request: HttpRequest, notificacion_id) -> HttpResponse:
     services.marcar_notificacion_leida(request.user, notificacion_id)
+    if "application/json" in (request.headers.get("Accept") or ""):
+        return JsonResponse({"ok": True})
     return redirect("colaboracion:mis_invitaciones")
 
 

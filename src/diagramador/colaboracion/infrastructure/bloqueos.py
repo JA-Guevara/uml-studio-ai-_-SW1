@@ -67,6 +67,7 @@ def adquirir_bloqueo(
     usuario_id: str,
     nombre: str,
     ttl_segundos: int | None = None,
+    color: str = "",
 ) -> tuple[bool, dict]:
     """Intenta adquirir o renovar el bloqueo de `elemento_id`.
 
@@ -78,6 +79,7 @@ def adquirir_bloqueo(
         "elemento_id": str(elemento_id),
         "usuario_id": str(usuario_id),
         "nombre": str(nombre),
+        "color": str(color or ""),
         "expira_en": round(ahora + ttl, 2),
     }
 

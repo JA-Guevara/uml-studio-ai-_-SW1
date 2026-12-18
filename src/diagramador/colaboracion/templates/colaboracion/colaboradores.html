@@ -15,6 +15,20 @@
        rolEnlace: 'editor',
        diasEnlace: 14,
        maxUsos: '',
+       busquedaUsuario: '',
+       usuariosSugeridos: [],
+       async buscarUsuarios(termino) {
+         try {
+           const res = await fetch(`/autenticacion/usuarios/buscar/?q=${encodeURIComponent((termino || '').trim())}`, { cache: 'no-store' });
+           if (res.ok) this.usuariosSugeridos = (await res.json()).usuarios || [];
+         } catch (_) {}
+       },
+       elegirUsuarioIndividual(u) {
+         const input = document.getElementById('{{ form.correo.id_for_label }}');
+         if (input) input.value = u.correo;
+         this.busquedaUsuario = `${u.nombre} (${u.correo})`;
+         this.usuariosSugeridos = [];
+       },
        agregarAlLote() {
          this.errLote = '';
          const c = this.correoLote.trim().toLowerCase();
@@ -136,17 +150,40 @@
       {% if es_propietario %}
       <section class="tarjeta-app">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
-          <h2 style="font-size:1.05rem;">Invitar integrante por correo</h2>
+          <h2 style="font-size:1.05rem;">Invitar integrante por correo o nombre</h2>
           <button type="button" class="chip-rapido" :class="{ 'chip-rapido--activo': modoLote }"
                   @click="modoLote = !modoLote" x-text="modoLote ? 'Modo individual' : '+ Invitar varios'"></button>
         </div>
 
-        <!-- Modo individual profesional con tarjetas de rol -->
-        <form method="post" x-show="!modoLote">
+        <!-- Modo individual profesional con buscador de usuarios existentes + tarjetas de rol -->
+        <form method="post" x-show="!modoLote"
+              @submit="const inp = document.getElementById('{{ form.correo.id_for_label }}'); if (inp && !inp.value.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(busquedaUsuario.trim())) inp.value = busquedaUsuario.trim();">
           {% csrf_token %}
           {% include 'components/errores_formulario.html' with form=form %}
           <div class="campo-grupo">
-            <label for="{{ form.correo.id_for_label }}">{{ form.correo.label }}</label>
+            <label for="buscar-usuario-colab">Buscar usuario registrado (por nombre o correo)</label>
+            <input id="buscar-usuario-colab" type="search" x-model="busquedaUsuario"
+                   @focus="buscarUsuarios(busquedaUsuario)"
+                   @input.debounce.180ms="buscarUsuarios(busquedaUsuario)"
+                   placeholder="Escribe un nombre o correo existente en la plataforma…">
+            <div x-show="usuariosSugeridos.length > 0" style="display:grid;gap:4px;margin-top:6px;padding:6px;border:1px solid var(--color-borde);border-radius:8px;background:var(--color-superficie-2);">
+              <template x-for="u in usuariosSugeridos" :key="u.id">
+                <button type="button" @click="elegirUsuarioIndividual(u)"
+                        style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--color-texto);text-align:left;cursor:pointer;font-size:0.82rem;"
+                        onmouseover="this.style.background='var(--color-primario-suave)'" onmouseout="this.style.background='transparent'">
+                  <span><strong x-text="u.nombre"></strong> · <span style="color:var(--color-texto-suave);" x-text="u.correo"></span></span>
+                  <span class="pildora pildora--primario">Elegir</span>
+                </button>
+              </template>
+            </div>
+          </div>
+          <div class="campo-grupo">
+            <label for="{{ form.correo.id_for_label }}">
+              {{ form.correo.label }}
+              <span style="font-weight:400;color:var(--color-texto-suave);">
+                {% if smtp_activo %}(envía correo SMTP + aviso en vivo a su campanita){% else %}(aviso en vivo a su campanita + enlace directo para copiar){% endif %}
+              </span>
+            </label>
             {{ form.correo }}
           </div>
           <div class="campo-grupo">
@@ -216,17 +253,30 @@
         <div style="display:grid;gap:8px;">
           {% for inv in invitaciones %}
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-borde);border-radius:10px;flex-wrap:wrap;">
-            <div>
-              <strong style="font-size:0.88rem;display:block;">{{ inv.correo_destino }}</strong>
-              <span style="font-size:0.78rem;color:var(--color-texto-suave);">
+            <div style="min-width:190px;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:0.88rem;">{{ inv.correo_destino }}</strong>
+                {% if inv.usuario_registrado %}
+                <span class="pildora pildora--exito" style="font-size:0.68rem;">En su campanita</span>
+                {% else %}
+                <span class="pildora pildora--aviso" style="font-size:0.68rem;">Sin cuenta aún</span>
+                {% endif %}
+              </div>
+              <span style="font-size:0.78rem;color:var(--color-texto-suave);display:block;margin-top:2px;">
                 Rol: <strong>{{ inv.rol|title }}</strong> · Vence {{ inv.expira_en|date:"d/m/Y H:i" }}
               </span>
             </div>
             {% if es_propietario %}
-            <form method="post" action="{% url 'colaboracion:revocar_invitacion' diagrama_id=diagrama.id invitacion_id=inv.id %}">
-              {% csrf_token %}
-              <button type="submit" class="boton boton--secundario boton--xs">Revocar</button>
-            </form>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="boton boton--secundario boton--xs"
+                      onclick="navigator.clipboard.writeText('{{ inv.url_invitacion|escapejs }}'); window.mostrarToast('success', 'Enlace directo de invitación copiado.');">
+                Copiar enlace
+              </button>
+              <form method="post" action="{% url 'colaboracion:revocar_invitacion' diagrama_id=diagrama.id invitacion_id=inv.id %}">
+                {% csrf_token %}
+                <button type="submit" class="boton boton--secundario boton--xs">Revocar</button>
+              </form>
+            </div>
             {% endif %}
           </div>
           {% endfor %}

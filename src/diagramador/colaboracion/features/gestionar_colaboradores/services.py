@@ -18,11 +18,13 @@ from diagramador.colaboracion.domain.reglas import (
     puede_gestionar_equipo,
     validar_rol_colaborador,
 )
+from diagramador.colaboracion.infrastructure.correo import enviar_correo_invitacion, smtp_configurado
 from diagramador.colaboracion.infrastructure.models import (
     ColaboradorDiagrama,
     InvitacionColaboracion,
     Notificacion,
 )
+from diagramador.colaboracion.infrastructure.notificaciones_ws import emitir_notificacion_ws
 from diagramador.colaboracion.infrastructure.web_push import enviar_push_usuario
 from diagramador.diagramas import api as diagramas_api
 
@@ -37,7 +39,7 @@ def _exigir_propietario(usuario, diagrama_id) -> dict:
     return resumen
 
 
-def obtener_panel_colaboradores(usuario, diagrama_id) -> dict:
+def obtener_panel_colaboradores(usuario, diagrama_id, *, base_url: str = "") -> dict:
     resumen = diagramas_api.obtener_diagrama_resumen(diagrama_id)
     if not resumen:
         raise ColaboradorInvalido("El diagrama solicitado no existe.")
@@ -77,6 +79,10 @@ def obtener_panel_colaboradores(usuario, diagrama_id) -> dict:
             expira_en__gt=ahora,
         ).order_by("-fecha_creacion")
     )
+    prefijo = (base_url or "").rstrip("/")
+    for inv in invitaciones:
+        inv.url_invitacion = f"{prefijo}/colaboracion/invitaciones/token/{inv.token}/"
+        inv.usuario_registrado = bool(inv.usuario_invitado_id or auth_api.buscar_por_correo(inv.correo_destino))
 
     return {
         "diagrama": resumen,
@@ -85,6 +91,7 @@ def obtener_panel_colaboradores(usuario, diagrama_id) -> dict:
         "propietario": propietario,
         "miembros": miembros,
         "invitaciones": invitaciones,
+        "smtp_activo": smtp_configurado(),
     }
 
 
@@ -96,6 +103,7 @@ def invitar_por_correo(
     correo: str,
     rol: str,
     mensaje: str = "",
+    base_url: str = "",
 ) -> InvitacionColaboracion:
     resumen = _exigir_propietario(usuario, diagrama_id)
     correo_limpio = normalizar_correo(correo)
@@ -128,8 +136,12 @@ def invitar_por_correo(
         expira_en=ahora + timedelta(days=DIAS_EXPIRACION_INVITACION_DEFECTO),
     )
 
+    nombre_rem = getattr(usuario, "nombre", "") or usuario.correo
+    ruta_token = f"/colaboracion/invitaciones/token/{invitacion.token}/"
+    prefijo = (base_url or "").rstrip("/")
+    url_invitacion = f"{prefijo}{ruta_token}" if prefijo else ruta_token
+
     if destino:
-        nombre_rem = getattr(usuario, "nombre", "") or usuario.correo
         titulo = f"{nombre_rem} te invitó a «{resumen['titulo']}»"
         cuerpo = (
             f"Rol asignado: {rol_valido.title()}."
@@ -141,9 +153,30 @@ def invitar_por_correo(
             tipo=Notificacion.TIPO_INVITACION,
             titulo=titulo[:160],
             cuerpo=cuerpo,
-            enlace="/colaboracion/invitaciones/",
+            enlace=ruta_token,
         )
-        enviar_push_usuario(destino.id, titulo, cuerpo, "/colaboracion/invitaciones/")
+        emitir_notificacion_ws(
+            destino.id,
+            titulo=titulo,
+            cuerpo=cuerpo,
+            enlace=ruta_token,
+            tipo=Notificacion.TIPO_INVITACION,
+        )
+        enviar_push_usuario(destino.id, titulo, cuerpo, ruta_token)
+
+    correo_enviado, motivo_correo = enviar_correo_invitacion(
+        correo_destino=correo_limpio,
+        titulo_diagrama=resumen["titulo"],
+        nombre_remitente=nombre_rem,
+        rol=rol_valido,
+        mensaje=invitacion.mensaje,
+        url_invitacion=url_invitacion,
+    )
+    invitacion.usuario_registrado = bool(destino)
+    invitacion.nombre_destino = getattr(destino, "nombre", "") if destino else ""
+    invitacion.correo_enviado = correo_enviado
+    invitacion.motivo_correo = motivo_correo
+    invitacion.url_invitacion = url_invitacion
 
     colab_api.evento_colaboracion.send(
         sender=InvitacionColaboracion,
@@ -151,7 +184,7 @@ def invitar_por_correo(
         usuario_id=str(usuario.id),
         accion="INVITAR_COLABORADOR",
         resumen=f"Invitó a {correo_limpio} como {rol_valido}",
-        metadatos={"correo": correo_limpio, "rol": rol_valido},
+        metadatos={"correo": correo_limpio, "rol": rol_valido, "correo_enviado": correo_enviado},
     )
     return invitacion
 
@@ -167,13 +200,23 @@ def cambiar_rol_colaborador(usuario, diagrama_id, colaborador_id, nuevo_rol: str
     colab.save(update_fields=["rol"])
 
     nombre_rem = getattr(usuario, "nombre", "") or usuario.correo
+    titulo_rol = f"Tu rol en «{resumen['titulo']}» ahora es {rol_valido.title()}"
+    cuerpo_rol = f"{nombre_rem} actualizó tus permisos de colaboración."
+    enlace_rol = f"/diagramas/{resumen['slug']}/"
     Notificacion.objects.create(
         usuario_id=colab.usuario_id,
         diagrama_id=diagrama_id,
         tipo=Notificacion.TIPO_ROL,
-        titulo=f"Tu rol en «{resumen['titulo']}» ahora es {rol_valido.title()}",
-        cuerpo=f"{nombre_rem} actualizó tus permisos de colaboración.",
-        enlace=f"/diagramas/{resumen['slug']}/",
+        titulo=titulo_rol,
+        cuerpo=cuerpo_rol,
+        enlace=enlace_rol,
+    )
+    emitir_notificacion_ws(
+        colab.usuario_id,
+        titulo=titulo_rol,
+        cuerpo=cuerpo_rol,
+        enlace=enlace_rol,
+        tipo=Notificacion.TIPO_ROL,
     )
 
     colab_api.evento_colaboracion.send(
@@ -189,12 +232,31 @@ def cambiar_rol_colaborador(usuario, diagrama_id, colaborador_id, nuevo_rol: str
 
 @transaction.atomic
 def retirar_colaborador(usuario, diagrama_id, colaborador_id) -> None:
-    _exigir_propietario(usuario, diagrama_id)
+    resumen = _exigir_propietario(usuario, diagrama_id)
     colab = ColaboradorDiagrama.objects.filter(pk=colaborador_id, diagrama_id=diagrama_id).first()
     if not colab:
         raise ColaboradorInvalido("El colaborador no existe en este diagrama.")
     uid_retirado = str(colab.usuario_id)
     colab.delete()
+
+    nombre_rem = getattr(usuario, "nombre", "") or usuario.correo
+    titulo_ret = f"Acceso retirado de «{resumen['titulo']}»"
+    cuerpo_ret = f"{nombre_rem} te retiró del equipo de este proyecto."
+    Notificacion.objects.create(
+        usuario_id=uid_retirado,
+        diagrama_id=diagrama_id,
+        tipo=Notificacion.TIPO_ROL,
+        titulo=titulo_ret,
+        cuerpo=cuerpo_ret,
+        enlace="/diagramas/",
+    )
+    emitir_notificacion_ws(
+        uid_retirado,
+        titulo=titulo_ret,
+        cuerpo=cuerpo_ret,
+        enlace="/diagramas/",
+        tipo=Notificacion.TIPO_ROL,
+    )
 
     colab_api.evento_colaboracion.send(
         sender=ColaboradorDiagrama,

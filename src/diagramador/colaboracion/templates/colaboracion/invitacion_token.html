@@ -1,0 +1,58 @@
+{% extends 'layouts/aplicacion.html' %}
+
+{% block title %}Invitación · {{ diagrama.titulo }}{% endblock %}
+
+{% block app_contenido %}
+<div style="max-width:560px;margin:28px auto;">
+  <section class="tarjeta-app" style="display:grid;gap:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="pildora pildora--primario">Invitación de colaboración</span>
+      <span class="pildora pildora--exito">Rol: {{ invitacion.rol|title }}</span>
+    </div>
+    <div>
+      <h1 style="font-size:1.35rem;margin-bottom:6px;">{{ diagrama.titulo }}</h1>
+      <p style="font-size:0.9rem;color:var(--color-texto-suave);">
+        <strong>{{ remitente.nombre }}</strong> te invitó a colaborar con el correo
+        <code>{{ invitacion.correo_destino }}</code>.
+      </p>
+      {% if invitacion.mensaje %}
+      <p style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--color-borde);background:var(--color-superficie-2);font-style:italic;font-size:0.88rem;">
+        «{{ invitacion.mensaje }}»
+      </p>
+      {% endif %}
+      <p style="font-size:0.78rem;color:var(--color-texto-suave);margin-top:8px;">
+        Válida hasta el {{ invitacion.expira_en|date:"d/m/Y H:i" }}.
+      </p>
+    </div>
+
+    {% if not user.is_authenticated %}
+    <div class="alerta alerta--info" style="font-size:0.86rem;">
+      Inicia sesión o regístrate con <strong>{{ invitacion.correo_destino }}</strong> para aceptar esta invitación.
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="boton" href="{% url 'autenticacion:iniciar_sesion' %}?next={{ ruta_actual|urlencode }}">Iniciar sesión</a>
+      <a class="boton boton--secundario" href="{% url 'autenticacion:registrar_usuario' %}?next={{ ruta_actual|urlencode }}">Crear cuenta</a>
+    </div>
+    {% elif correo_coincide %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <form method="post" action="{% url 'colaboracion:aceptar_invitacion' invitacion_id=invitacion.id %}">
+        {% csrf_token %}
+        <button type="submit" class="boton">Aceptar y abrir diagrama</button>
+      </form>
+      <form method="post" action="{% url 'colaboracion:rechazar_invitacion' invitacion_id=invitacion.id %}">
+        {% csrf_token %}
+        <button type="submit" class="boton boton--secundario">Rechazar</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="alerta alerta--aviso" style="font-size:0.86rem;">
+      Esta invitación fue emitida para <strong>{{ invitacion.correo_destino }}</strong>, pero actualmente iniciaste sesión como <strong>{{ user.correo }}</strong>. Cierra sesión e ingresa con la cuenta invitada.
+    </div>
+    <form method="post" action="{% url 'autenticacion:cerrar_sesion' %}">
+      {% csrf_token %}
+      <button type="submit" class="boton boton--secundario">Cambiar de cuenta</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

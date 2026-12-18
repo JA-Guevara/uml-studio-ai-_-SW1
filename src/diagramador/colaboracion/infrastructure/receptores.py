@@ -8,6 +8,7 @@ from channels.layers import get_channel_layer
 from django.db import transaction
 
 from diagramador.colaboracion.infrastructure.models import ColaboradorDiagrama, Notificacion
+from diagramador.colaboracion.infrastructure.notificaciones_ws import emitir_notificacion_ws
 from diagramador.colaboracion.infrastructure.web_push import enviar_push_usuario
 from diagramador.diagramas import api as diagramas_api
 
@@ -96,6 +97,7 @@ def _al_guardar_o_restaurar_version(sender, **kwargs) -> None:
             cuerpo=cuerpo,
             enlace=enlace,
         )
+        emitir_notificacion_ws(uid, titulo=titulo, cuerpo=cuerpo, enlace=enlace, tipo=Notificacion.TIPO_CAMBIO)
         enviar_push_usuario(uid, titulo, cuerpo, enlace)
 
     if kwargs.get("modelo"):

@@ -46,19 +46,43 @@ def gestionar_colaboradores_view(request: HttpRequest, diagrama_id) -> HttpRespo
             return redirect("colaboracion:colaboradores", diagrama_id=diagrama_id)
         if form.is_valid():
             try:
-                services.invitar_por_correo(
+                base_url = request.build_absolute_uri("/").rstrip("/")
+                inv = services.invitar_por_correo(
                     request.user,
                     diagrama_id,
                     correo=form.cleaned_data["correo"],
                     rol=form.cleaned_data["rol"],
                     mensaje=form.cleaned_data.get("mensaje", ""),
+                    base_url=base_url,
                 )
-                messages.success(request, "Invitación enviada correctamente.")
+                if getattr(inv, "usuario_registrado", False) and getattr(inv, "correo_enviado", False):
+                    messages.success(
+                        request,
+                        f"Invitación enviada por correo y a la campanita de {inv.nombre_destino or inv.correo_destino}.",
+                    )
+                elif getattr(inv, "usuario_registrado", False):
+                    messages.success(
+                        request,
+                        f"Invitación enviada en vivo a la campanita de {inv.nombre_destino or inv.correo_destino}. "
+                        "También puedes copiar el enlace directo desde «Invitaciones pendientes».",
+                    )
+                elif getattr(inv, "correo_enviado", False):
+                    messages.success(
+                        request,
+                        f"Invitación enviada al correo {inv.correo_destino}. Al registrarse podrá aceptarla al instante.",
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        f"Invitación creada para {inv.correo_destino}, pero aún no tiene cuenta registrada y no hay SMTP configurado en .env: "
+                        "copia el enlace directo de «Invitaciones pendientes» para enviárselo por WhatsApp.",
+                    )
                 return redirect("colaboracion:colaboradores", diagrama_id=diagrama_id)
             except (ColaboradorInvalido, PermisoColaboracionDenegado) as exc:
                 messages.error(request, str(exc))
     try:
-        panel = services.obtener_panel_colaboradores(request.user, diagrama_id)
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        panel = services.obtener_panel_colaboradores(request.user, diagrama_id, base_url=base_url)
     except (ColaboradorInvalido, PermisoColaboracionDenegado) as exc:
         messages.error(request, str(exc))
         return redirect("diagramas:lista")

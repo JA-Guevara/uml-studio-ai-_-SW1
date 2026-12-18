@@ -6,6 +6,7 @@ import math
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from diagramador.colaboracion.domain.reglas import color_para_usuario
 from diagramador.colaboracion.features.editar_tiempo_real import services
 
 
@@ -27,6 +28,7 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
         self.rol = rol
         self.puede_editar = rol in {"propietario", "editor"}
         self.usuario_id = str(self.usuario.id)
+        self.color = color_para_usuario(self.usuario_id)
         self.nombre = getattr(self.usuario, "nombre", "") or getattr(
             self.usuario, "correo", "Usuario"
         )
@@ -98,6 +100,8 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
                     "type": "cursor.movido",
                     "usuario_id": self.usuario_id,
                     "nombre": self.nombre,
+                    "color": self.color,
+                    "rol": self.rol,
                     "x": x,
                     "y": y,
                 },
@@ -174,6 +178,8 @@ class DiagramaColaboracionConsumer(AsyncJsonWebsocketConsumer):
                 "tipo": "CURSOR",
                 "usuario_id": event.get("usuario_id"),
                 "nombre": event.get("nombre"),
+                "color": event.get("color") or color_para_usuario(str(event.get("usuario_id") or "")),
+                "rol": event.get("rol") or "",
                 "x": event.get("x", 0),
                 "y": event.get("y", 0),
             }

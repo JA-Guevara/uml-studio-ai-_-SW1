@@ -14,6 +14,7 @@ from django.utils import timezone
 from diagramador.colaboracion.domain.errores import (
     ColaboradorInvalido,
     EnlaceCompartidoInvalido,
+    InvitacionInvalida,
     PermisoColaboracionDenegado,
 )
 from diagramador.colaboracion.domain.reglas import (
@@ -170,3 +171,84 @@ def crear_enlace_inicial(
     except (ColaboradorInvalido, EnlaceCompartidoInvalido, PermisoColaboracionDenegado):
         return None
     return enlace.token
+
+
+def listar_bandeja_usuario(usuario) -> dict:
+    """Devuelve notificaciones e invitaciones pendientes serializadas para clientes externos."""
+    from diagramador.colaboracion.features.responder_invitaciones.services import listar_bandeja
+
+    bandeja = listar_bandeja(usuario)
+    notificaciones = [
+        {
+            "id": str(n.id),
+            "diagrama_id": str(n.diagrama_id) if n.diagrama_id else None,
+            "tipo": n.tipo,
+            "titulo": n.titulo,
+            "cuerpo": n.cuerpo,
+            "enlace": n.enlace,
+            "leida": bool(n.leida),
+            "fecha_creacion": n.fecha_creacion.isoformat(),
+        }
+        for n in bandeja["notificaciones"]
+    ]
+    invitaciones = [
+        {
+            "id": str(item["invitacion"].id),
+            "diagrama_id": str(item["diagrama"]["id"]),
+            "diagrama_titulo": item["diagrama"]["titulo"],
+            "rol": item["invitacion"].rol,
+            "mensaje": item["invitacion"].mensaje,
+            "remitente_nombre": item["remitente"].get("nombre", "Usuario"),
+            "expira_en": item["invitacion"].expira_en.isoformat(),
+            "fecha_creacion": item["invitacion"].fecha_creacion.isoformat(),
+        }
+        for item in bandeja["invitaciones"]
+    ]
+    return {
+        "notificaciones": notificaciones,
+        "invitaciones": invitaciones,
+        "no_leidas": bandeja["no_leidas"],
+    }
+
+
+def marcar_notificacion_leida(usuario, notificacion_id) -> bool:
+    """Marca como leída una notificación propia del usuario."""
+    actualizadas = Notificacion.objects.filter(pk=notificacion_id, usuario_id=usuario.id).update(leida=True)
+    return actualizadas > 0
+
+
+def responder_invitacion(usuario, invitacion_id, *, aceptar: bool) -> dict | None:
+    """Acepta o rechaza una invitación pendiente delegando en responder_invitaciones."""
+    from diagramador.colaboracion.features.responder_invitaciones.services import (
+        aceptar_invitacion,
+        rechazar_invitacion,
+    )
+
+    if aceptar:
+        return aceptar_invitacion(usuario, invitacion_id)
+    rechazar_invitacion(usuario, invitacion_id)
+    return None
+
+
+__all__ = [
+    "ColaboradorInvalido",
+    "EnlaceCompartidoInvalido",
+    "InvitacionInvalida",
+    "PermisoColaboracionDenegado",
+    "contar_invitaciones_pendientes",
+    "contar_notificaciones_no_leidas",
+    "crear_enlace_inicial",
+    "enviar_invitaciones_iniciales",
+    "evento_colaboracion",
+    "listar_bandeja_usuario",
+    "listar_bloqueos_diagrama",
+    "listar_diagramas_compartidos",
+    "listar_miembros_diagrama",
+    "marcar_notificacion_leida",
+    "obtener_bloqueo_elemento",
+    "obtener_matriz_permisos",
+    "puede_editar",
+    "puede_ver",
+    "responder_invitacion",
+    "rol_de",
+]
