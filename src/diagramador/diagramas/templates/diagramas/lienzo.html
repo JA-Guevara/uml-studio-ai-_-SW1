@@ -64,9 +64,10 @@
       <div class="presencia-pila" aria-label="Participantes conectados">
         <div class="menu-desplegable" x-data="{ abierto: false }" @click.outside="abierto = false" @keydown.escape.window="abierto = false">
           <button type="button" class="presencia-chip presencia-chip--ia presencia-chip--btn"
+                  :class="esMotorLocalIa() ? 'presencia-chip--ia-local' : 'presencia-chip--ia-nube'"
                   @click="abierto = !abierto" :aria-expanded="abierto" aria-haspopup="menu"
                   :title="'Asistente IA · ' + proveedorIa">
-            ● <span x-text="iaConsultando ? 'IA…' : 'IA'"></span>
+            ● <span x-text="etiquetaMotorIa()"></span>
           </button>
           <div class="menu-desplegable__panel" x-show="abierto" x-transition.origin.top.right x-cloak role="menu" style="min-width:265px;">
             <div class="menu-desplegable__titulo">Estado del Asistente IA</div>
@@ -198,6 +199,12 @@
           <a class="menu-desplegable__item" role="menuitem" href="{% url 'diagramas:exportar_svg' diagrama_id=diagrama.id %}?descargar=1" @click="abierto = false">
             {% include 'components/icono.html' with nombre='descargar' clase='icono--sm' %}
             <span>Descargar SVG<small>Vector escalable sin pérdida</small></span>
+          </a>
+          <div class="menu-desplegable__sep"></div>
+          <div class="menu-desplegable__titulo">Documentación y QA 2.0</div>
+          <a class="menu-desplegable__item" role="menuitem" href="{% url 'diagramas:informe_qa' diagrama_id=diagrama.id %}" target="_blank" rel="noopener" @click="abierto = false">
+            {% include 'components/icono.html' with nombre='escudo' clase='icono--sm' %}
+            <span>Informe Técnico QA (PDF)<small>Diagrama, diccionario y auditoría imprimible</small></span>
           </a>
         </div>
       </div>
@@ -471,6 +478,13 @@
       <div class="lienzo-aviso-lectura" x-show="origenRelacionId" x-cloak style="background:var(--color-primario-suave);border-color:var(--color-primario);">
         Relación <strong x-text="herramienta.replace('rel:', '')"></strong> desde <strong x-text="nombreClase(origenRelacionId)"></strong>: haz clic en la clase destino (Esc para cancelar).
       </div>
+      <div class="lienzo-aviso-ia" x-show="vistaPreviaPropuestaIa()" x-cloak @pointerdown.stop @click.stop>
+        <span>✦ <strong>Vista previa IA</strong> · <span x-text="(vistaPreviaPropuestaIa()?.total_acciones || 0) + ' cambio(s) sin confirmar en el lienzo'"></span></span>
+        <div style="display:inline-flex;gap:6px;" x-show="puedeEditar">
+          <button type="button" class="boton boton--xs" @click="responderAccionesIa(vistaPreviaPropuestaIa().solicitud_id, 'confirmar')">✓ Confirmar</button>
+          <button type="button" class="boton boton--secundario boton--xs" @click="responderAccionesIa(vistaPreviaPropuestaIa().solicitud_id, 'rechazar')">Rechazar</button>
+        </div>
+      </div>
 
       <!-- Barra contextual flotante estilo draw.io / Enterprise Architect (reemplaza al Inspector fijo) -->
       <div class="lienzo-barra-seleccion" x-show="!origenRelacionId && (seleccionadoId || tipoSeleccion === 'grupo')" x-cloak @pointerdown.stop @click.stop>
@@ -558,6 +572,16 @@
         </defs>
         <g :transform="'translate(' + panX + ',' + panY + ') scale(' + zoom + ')'">
           <g x-ref="capaSvg"></g>
+          <g class="svg-fantasma-ia" pointer-events="none">
+            <template x-for="rel in (vistaPreviaPropuestaIa()?.relacionesNuevas || [])" :key="rel.key">
+              <g>
+                <line :x1="rel.x1" :y1="rel.y1" :x2="rel.x2" :y2="rel.y2"
+                      stroke="#34d399" stroke-width="2.2" stroke-dasharray="7 5" stroke-opacity="0.9"/>
+                <text :x="rel.mx" :y="rel.my" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="700"
+                      x-text="'✦ ' + rel.etiqueta"></text>
+              </g>
+            </template>
+          </g>
           <rect x-show="marcoSeleccion?.movio" :x="_marcoRect().x" :y="_marcoRect().y"
                 :width="_marcoRect().w" :height="_marcoRect().h"
                 fill="var(--color-primario-suave)" fill-opacity="0.35" stroke="var(--color-primario)"
@@ -573,6 +597,8 @@
                :class="{
                  'uml-nodo--sel': estaSeleccionado(c.id),
                  'uml-nodo--bloqueado': Boolean(bloqueoDeOtro(c.id)),
+                 'uml-nodo--ia-mod': claseModificadaPorIa(c),
+                 'uml-nodo--ia-del': claseEliminadaPorIa(c),
                  'uml-nodo--interfaz': c.tipo_elemento === 'interfaz',
                  'uml-nodo--abstracta': c.tipo_elemento === 'abstracta',
                  'uml-nodo--enum': c.tipo_elemento === 'enumeracion'
@@ -584,6 +610,9 @@
                @click.stop="clicClase(c, $event)"
                @dblclick.stop="if (herramienta === 'seleccionar') $dispatch('editar-clase-uml', {id: c.id})">
             <div class="uml-nodo__bloqueo" x-show="bloqueoDeOtro(c.id)" x-text="'🔒 ' + (bloqueoDeOtro(c.id)?.nombre || 'Colaborador') + ' editando'"></div>
+            <div class="uml-nodo__badge-ia" x-show="!bloqueoDeOtro(c.id) && (claseModificadaPorIa(c) || claseEliminadaPorIa(c))"
+                 :class="claseEliminadaPorIa(c) ? 'uml-nodo__badge-ia--del' : ''"
+                 x-text="claseEliminadaPorIa(c) ? '✦ IA propone eliminar' : '✦ IA propone cambios'"></div>
 
             <div class="uml-nodo__cabecera" :style="{height: altoCabecera(c) + 'px'}"
                  @dblclick.stop="if (herramienta === 'seleccionar') iniciarEdicionInline('nombre', c)">
@@ -714,6 +743,29 @@
                   x-show="puedeEditarElemento(c.id) && seleccionadoId === c.id"
                   title="Arrastra para cambiar el ancho"
                   @pointerdown.stop="iniciarRedimensionClase($event, c)" @click.stop></span>
+          </div>
+        </template>
+
+        <!-- Clases fantasma propuestas por la IA antes de confirmar -->
+        <template x-for="g in (vistaPreviaPropuestaIa()?.clasesNuevas || [])" :key="g.key">
+          <div class="uml-nodo uml-nodo--fantasma-ia"
+               :style="'left:' + g.x + 'px;top:' + g.y + 'px;width:230px;'">
+            <div class="uml-nodo__badge-ia uml-nodo__badge-ia--nueva">✦ Propuesta IA · Nueva</div>
+            <div class="uml-nodo__cabecera">
+              <div class="uml-nodo__estereotipo" x-show="g.tipo_elemento !== 'clase'" x-text="'«' + g.tipo_elemento + '»'"></div>
+              <div class="uml-nodo__titulo" x-text="g.nombre"></div>
+            </div>
+            <div class="uml-nodo__seccion">
+              <template x-for="(a, ai) in (g.atributos || []).slice(0, 6)" :key="ai">
+                <div class="uml-nodo__miembro" x-text="(a.visibilidad || '-') + ' ' + a.nombre + ': ' + (a.tipo || 'String')"></div>
+              </template>
+              <div class="uml-nodo__vacio" x-show="!(g.atributos && g.atributos.length)">Sin atributos propuestos</div>
+            </div>
+            <div class="uml-nodo__seccion uml-nodo__seccion--metodos" x-show="g.metodos && g.metodos.length">
+              <template x-for="(m, mi) in (g.metodos || []).slice(0, 4)" :key="mi">
+                <div class="uml-nodo__miembro" x-text="(m.visibilidad || '+') + ' ' + m.nombre + '(): ' + (m.tipo_retorno || 'void')"></div>
+              </template>
+            </div>
           </div>
         </template>
 

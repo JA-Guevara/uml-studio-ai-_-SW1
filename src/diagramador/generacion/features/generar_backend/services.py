@@ -6,6 +6,10 @@ import re
 from diagramador.colaboracion import api as colaboracion_api
 from diagramador.diagramas import api as diagramas_api
 from diagramador.generacion.domain.contratos import OpcionesGeneracion, PlanGeneracion
+from diagramador.generacion.domain.ddl_postgres import (
+    auditar_normalizacion_sql,
+    generar_ddl_postgresql,
+)
 from diagramador.generacion.domain.errores import (
     ModeloInvalidoParaGenerar,
     PermisoGeneracionDenegado,
@@ -74,6 +78,8 @@ def obtener_contexto_panel(usuario, diagrama_id) -> dict:
     archivos_movil = renderizar_movil_flutter(plan, prefijo="app-flutter/")
     todos = archivos_backend + archivos_movil
     historial = list(ArtefactoGenerado.objects.filter(diagrama_id=diagrama_id)[:8])
+    ddl_sql = generar_ddl_postgresql(plan)
+    normalizacion = auditar_normalizacion_sql(plan)
     return {
         "diagrama": resumen,
         "puede_editar": colaboracion_api.puede_editar(usuario.id, diagrama_id),
@@ -81,7 +87,15 @@ def obtener_contexto_panel(usuario, diagrama_id) -> dict:
         "presets": PRESETS_TEMA_FLUTTER,
         "archivos": [{"ruta": a.ruta, "categoria": a.categoria, "contenido": a.contenido} for a in todos],
         "historial": historial,
+        "ddl_sql": ddl_sql,
+        "normalizacion": normalizacion,
     }
+
+
+def generar_archivo_ddl_sql(usuario, diagrama_id, params: dict | None = None) -> tuple[bytes, str]:
+    _, plan = preparar_plan_para_usuario(usuario, diagrama_id, params)
+    sql = generar_ddl_postgresql(plan)
+    return sql.encode("utf-8"), f"{plan.opciones.nombre_artefacto}-postgresql.sql"
 
 
 def generar_zip_backend(usuario, diagrama_id, params: dict | None = None) -> tuple[bytes, str]:

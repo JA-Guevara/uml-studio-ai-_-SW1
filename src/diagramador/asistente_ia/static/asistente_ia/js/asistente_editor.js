@@ -40,6 +40,141 @@ globalThis.asistenteEditorUML = () => ({
     wsIa: null,
     wsIaConectado: false,
 
+    esMotorLocalIa() {
+      const p = String(this.proveedorIa || '').toLowerCase();
+      return p.includes('ollama') || p.includes('lmstudio') || p.includes('local:');
+    },
+
+    etiquetaMotorIa() {
+      if (this.iaConsultando) return 'IA pensando…';
+      const p = String(this.proveedorIa || '').toLowerCase();
+      if (p.includes('ollama') || p.includes('lmstudio') || p.includes('local:')) return 'IA · RTX Local';
+      if (p.includes('gemini') || p.includes('openai')) return 'IA · Gemini Nube';
+      return 'IA · Reglas';
+    },
+
+    vistaPreviaPropuestaIa() {
+      const lista = this.mensajesIa || [];
+      let pendiente = null;
+      for (let i = lista.length - 1; i >= 0; i--) {
+        const m = lista[i];
+        if (m && m.estado_acciones === 'pendiente' && Array.isArray(m.acciones) && m.acciones.length > 0) {
+          pendiente = m;
+          break;
+        }
+      }
+      if (!pendiente) return null;
+
+      const reales = (this.modelo && Array.isArray(this.modelo.clases)) ? this.modelo.clases : [];
+      let maxX = 120;
+      let minY = 90;
+      if (reales.length) {
+        maxX = Math.max(...reales.map((c) => Number(c.x || 0) + Number(c.ancho || 230)));
+        minY = Math.min(...reales.map((c) => Number(c.y || 80)));
+      }
+      const baseX = maxX + 90;
+      const baseY = Math.max(70, minY);
+
+      const clasesNuevas = [];
+      const modificadas = {};
+      const eliminadas = {};
+      const porNombre = {};
+      reales.forEach((c) => {
+        if (c && c.nombre) {
+          porNombre[c.nombre.trim().toLowerCase()] = {
+            cx: Number(c.x || 0) + Number(c.ancho || 230) / 2,
+            cy: Number(c.y || 0) + 75,
+          };
+        }
+      });
+
+      const acciones = pendiente.acciones || [];
+      acciones.forEach((ac, idx) => {
+        const tipo = String(ac?.tipo || '').toLowerCase();
+        const datos = (ac && typeof ac.datos === 'object' && ac.datos) ? ac.datos : {};
+        if (tipo === 'crear_clase') {
+          const nombre = String(datos.nombre || datos.className || 'NuevaClase').trim();
+          const clave = nombre.toLowerCase();
+          if (!porNombre[clave]) {
+            const col = clasesNuevas.length % 2;
+            const fila = Math.floor(clasesNuevas.length / 2);
+            const x = typeof datos.x === 'number' ? datos.x : (baseX + col * 270);
+            const y = typeof datos.y === 'number' ? datos.y : (baseY + fila * 210);
+            const nodo = {
+              key: `${pendiente.solicitud_id}-cls-${idx}`,
+              nombre,
+              tipo_elemento: String(datos.tipo_elemento || 'clase'),
+              atributos: Array.isArray(datos.atributos) ? datos.atributos : [],
+              metodos: Array.isArray(datos.metodos) ? datos.metodos : [],
+              x,
+              y,
+            };
+            clasesNuevas.push(nodo);
+            porNombre[clave] = { cx: x + 115, cy: y + 70 };
+          }
+        } else if (['agregar_atributo', 'agregar_metodo', 'eliminar_atributo', 'eliminar_metodo', 'especificar_metodo'].includes(tipo)) {
+          const nom = String(datos.clase || datos.className || datos.tabla || '').trim().toLowerCase();
+          if (nom) {
+            if (!modificadas[nom]) modificadas[nom] = [];
+            modificadas[nom].push(ac.explicacion || tipo);
+          }
+        } else if (tipo === 'renombrar_clase') {
+          const nom = String(datos.actual || datos.clase || '').trim().toLowerCase();
+          if (nom) {
+            if (!modificadas[nom]) modificadas[nom] = [];
+            modificadas[nom].push(`→ ${datos.nuevo || datos.nuevo_nombre || ''}`);
+          }
+        } else if (tipo === 'eliminar_clase') {
+          const nom = String(datos.clase || datos.nombre || '').trim().toLowerCase();
+          if (nom) eliminadas[nom] = true;
+        }
+      });
+
+      const relacionesNuevas = [];
+      acciones.forEach((ac, idx) => {
+        const tipo = String(ac?.tipo || '').toLowerCase();
+        if (tipo !== 'crear_relacion') return;
+        const datos = (ac && typeof ac.datos === 'object' && ac.datos) ? ac.datos : {};
+        const oNom = String(datos.origen || datos.source || '').trim().toLowerCase();
+        const dNom = String(datos.destino || datos.target || '').trim().toLowerCase();
+        const p1 = porNombre[oNom];
+        const p2 = porNombre[dNom];
+        if (p1 && p2) {
+          relacionesNuevas.push({
+            key: `${pendiente.solicitud_id}-rel-${idx}`,
+            x1: p1.cx,
+            y1: p1.cy,
+            x2: p2.cx,
+            y2: p2.cy,
+            mx: (p1.cx + p2.cx) / 2,
+            my: (p1.cy + p2.cy) / 2 - 8,
+            etiqueta: `${datos.tipo || 'asociacion'}${datos.multiplicidad_destino ? ' (' + datos.multiplicidad_destino + ')' : ''}`,
+          });
+        }
+      });
+
+      return {
+        solicitud_id: pendiente.solicitud_id,
+        total_acciones: acciones.length,
+        clasesNuevas,
+        relacionesNuevas,
+        modificadas,
+        eliminadas,
+      };
+    },
+
+    claseModificadaPorIa(clase) {
+      const vp = this.vistaPreviaPropuestaIa();
+      if (!vp || !clase?.nombre) return false;
+      return Boolean(vp.modificadas[clase.nombre.trim().toLowerCase()]);
+    },
+
+    claseEliminadaPorIa(clase) {
+      const vp = this.vistaPreviaPropuestaIa();
+      if (!vp || !clase?.nombre) return false;
+      return Boolean(vp.eliminadas[clase.nombre.trim().toLowerCase()]);
+    },
+
     explicarConIa(pregunta) {
       this.pestanaDerecha = 'ia';
       this.canalChat = 'privado';
@@ -116,6 +251,7 @@ globalThis.asistenteEditorUML = () => ({
           break;
         case 'reinicio':
           this.iaBorrador = '';
+          if (data.motor) this.proveedorIa = data.motor;
           this.iaEstado = `Consultando ${data.motor || 'asistente'}…`;
           break;
         case 'fragmento':

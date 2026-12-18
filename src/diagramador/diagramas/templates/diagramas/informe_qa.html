@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Informe Técnico QA · {{ diagrama.titulo }} · UML Studio AI</title>
+  <style>
+    :root {
+      --bg: #07110d;
+      --card: #0d1d17;
+      --border: #1d3a2f;
+      --ink: #ecf7f2;
+      --muted: #9ab8ab;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .barra-top {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(7, 17, 13, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn--primario {
+      background: var(--accent);
+      color: #03150e;
+      border-color: var(--accent);
+    }
+    .hoja {
+      max-width: 1020px;
+      margin: 24px auto 48px;
+      padding: 0 20px;
+      display: grid;
+      gap: 20px;
+    }
+    .bloque {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+    }
+    .portada-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .etiqueta {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    h1 { margin: 8px 0 4px; font-size: 1.65rem; }
+    h2 { margin: 0 0 12px; font-size: 1.12rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    h3 { margin: 0 0 6px; font-size: 0.98rem; }
+    .subtitulo { margin: 0; color: var(--muted); font-size: 0.88rem; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .kpi {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi__label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; }
+    .kpi__valor { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .lienzo-svg {
+      background: #08120e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      text-align: center;
+    }
+    .lienzo-svg svg { max-width: 100%; height: auto; }
+    .hallazgo {
+      border-left: 4px solid var(--info);
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+    }
+    .hallazgo--error { border-left-color: var(--err); }
+    .hallazgo--advertencia { border-left-color: var(--warn); }
+    .hallazgo--sugerencia { border-left-color: var(--info); }
+    .hallazgo__meta { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { font-size: 0.74rem; text-transform: uppercase; color: var(--muted); }
+    code { font-family: Consolas, ui-monospace, monospace; font-size: 0.84em; }
+    .clase-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      page-break-inside: avoid;
+    }
+    .clase-card__cab {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    @media print {
+      body { background: #ffffff; color: #111827; }
+      .barra-top { display: none !important; }
+      .hoja { max-width: 100%; margin: 0; padding: 0; gap: 14px; }
+      .bloque { background: #ffffff; border: 1px solid #d1d5db; padding: 14px 16px; }
+      .kpi { background: #f9fafb; border-color: #d1d5db; }
+      .kpi__label, .subtitulo, .hallazgo__meta, th { color: #4b5563; }
+      .etiqueta { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+      .lienzo-svg { background: #ffffff; border-color: #d1d5db; }
+      .hallazgo { background: #f9fafb; }
+      th, td { border-color: #e5e7eb; }
+      .clase-card { border-color: #d1d5db; }
+      h2 { border-color: #d1d5db; }
+    }
+  </style>
+</head>
+<body>
+  <header class="barra-top">
+    <div>
+      <a class="btn" href="{% url 'diagramas:lienzo' slug=diagrama.slug %}">← Volver al editor</a>
+      <a class="btn" href="{% url 'generacion:panel_generacion' diagrama_id=diagrama.id %}">Estudio de Generación &amp; SQL</a>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a class="btn" href="{% url 'diagramas:exportar_svg' diagrama_id=diagrama.id %}?descargar=1">Descargar SVG</a>
+      <button type="button" class="btn btn--primario" onclick="window.print()">Imprimir / Guardar PDF</button>
+    </div>
+  </header>
+
+  <main class="hoja">
+    <section class="bloque">
+      <div class="portada-meta">
+        <div>
+          <span class="etiqueta">Especificación Técnica UML 2.5 · QA 2.0</span>
+          <h1>{{ diagrama.titulo }}</h1>
+          <p class="subtitulo">
+            Revisión #{{ diagrama.revision }} · Generado el {{ fecha_generacion|date:"d/m/Y H:i" }} por {{ generado_por }} · UML Studio AI (UAGRM — Ingeniería de Software I)
+          </p>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.74rem;color:var(--muted);text-transform:uppercase;">Índice QA 2.0</div>
+          <div style="font-size:2rem;font-weight:800;color:{% if validacion.puntaje >= 85 %}var(--accent){% elif validacion.puntaje >= 60 %}var(--warn){% else %}var(--err){% endif %};">
+            {{ validacion.puntaje }}/100
+          </div>
+          <div style="font-size:0.78rem;color:var(--muted);">
+            {% if validacion.valido %}Apto para generación Full-Stack{% else %}Requiere correcciones bloqueantes{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi__label">Clasificadores</div><div class="kpi__valor">{{ modelo.clases|length }}</div></div>
+        <div class="kpi"><div class="kpi__label">Atributos</div><div class="kpi__valor">{{ total_atributos }}</div></div>
+        <div class="kpi"><div class="kpi__label">Métodos</div><div class="kpi__valor">{{ total_metodos }}</div></div>
+        <div class="kpi"><div class="kpi__label">Relaciones UML</div><div class="kpi__valor">{{ relaciones_tabla|length }}</div></div>
+        <div class="kpi"><div class="kpi__label">Hallazgos QA</div><div class="kpi__valor">{{ resumen_qa.errores }}E · {{ resumen_qa.advertencias }}A · {{ resumen_qa.sugerencias }}S</div></div>
+      </div>
+    </section>
+
+    <section class="bloque">
+      <h2>1. Diagrama de Clases UML 2.5</h2>
+      <div class="lienzo-svg">{{ svg|safe }}</div>
+    </section>
+
+    <section class="bloque">
+      <h2>2. Auditoría QA 2.0 (Sintaxis UML, Seguridad OWASP, Precisión Financiera y Arquitectura SRP)</h2>
+      {% if validacion.hallazgos %}
+        {% for h in validacion.hallazgos %}
+        <div class="hallazgo hallazgo--{{ h.severidad }}">
+          <div><strong>[{{ h.codigo }}]</strong> {% if h.elemento_nombre %}<code>{{ h.elemento_nombre }}</code> · {% endif %}{{ h.mensaje }}</div>
+          <div class="hallazgo__meta"><strong>Criterio:</strong> {{ h.explicacion }}</div>
+          <div class="hallazgo__meta"><strong>Recomendación:</strong> {{ h.sugerencia }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:var(--accent);font-weight:600;margin:0;">
+          ✓ Sin hallazgos pendientes. El modelo cumple el 100 % de las reglas UML 2.5, seguridad de credenciales, precisión BigDecimal y arquitectura SRP.
+        </p>
+      {% endif %}
+    </section>
+
+    <section class="bloque">
+      <h2>3. Diccionario de Clases, Atributos, Métodos y Reglas de Negocio</h2>
+      {% for clase in modelo.clases %}
+      <article class="clase-card">
+        <div class="clase-card__cab">
+          <h3>{{ clase.nombre }} {% if clase.estereotipo %}<small style="color:var(--muted);">&laquo;{{ clase.estereotipo }}&raquo;</small>{% endif %}</h3>
+          <span class="etiqueta">{{ clase.tipo_elemento }}</span>
+        </div>
+        {% if clase.tipo_elemento == "enumeracion" %}
+          <p class="subtitulo">Valores: <code>{{ clase.valores_enum|join:", "|default:"(sin valores)" }}</code></p>
+        {% else %}
+          {% if clase.atributos %}
+          <table style="margin-bottom:10px;">
+            <thead>
+              <tr><th>Vis.</th><th>Atributo</th><th>Tipo UML</th><th>Restricciones</th></tr>
+            </thead>
+            <tbody>
+              {% for atr in clase.atributos %}
+              <tr>
+                <td><code>{{ atr.visibilidad }}</code></td>
+                <td><code>{{ atr.nombre }}</code></td>
+                <td><code>{{ atr.tipo }}</code></td>
+                <td>
+                  {% if atr.es_clave_primaria %}<strong>PK</strong>{% endif %}
+                  {% if atr.requerido %}{% if atr.es_clave_primaria %} · {% endif %}Requerido{% endif %}
+                  {% if atr.es_estatico %} · static{% endif %}
+                  {% if not atr.es_clave_primaria and not atr.requerido and not atr.es_estatico %}—{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="subtitulo" style="margin-bottom:8px;">Sin atributos declarados.</p>
+          {% endif %}
+
+          {% if clase.metodos %}
+          <table>
+            <thead>
+              <tr><th>Firma del método</th><th>Exposición / Regla de negocio</th></tr>
+            </thead>
+            <tbody>
+              {% for met in clase.metodos %}
+              <tr>
+                <td><code>{{ met.firma }}</code></td>
+                <td>
+                  {% if met.especificacion and met.especificacion.descripcion_funcional %}
+                    <strong>{{ met.especificacion.exposicion }}</strong>: {{ met.especificacion.descripcion_funcional }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% endif %}
+        {% endif %}
+      </article>
+      {% empty %}
+      <p class="subtitulo">No hay clases definidas en este diagrama.</p>
+      {% endfor %}
+    </section>
+
+    <section class="bloque">
+      <h2>4. Catálogo de Relaciones UML 2.5</h2>
+      {% if relaciones_tabla %}
+      <table>
+        <thead>
+          <tr><th>Origen</th><th>Tipo</th><th>Destino</th><th>Multiplicidades</th><th>Roles / Etiqueta</th></tr>
+        </thead>
+        <tbody>
+          {% for r in relaciones_tabla %}
+          <tr>
+            <td><strong>{{ r.origen }}</strong></td>
+            <td><code>{{ r.tipo }}</code></td>
+            <td><strong>{{ r.destino }}</strong></td>
+            <td><code>{{ r.mult_origen }}</code> → <code>{{ r.mult_destino }}</code></td>
+            <td>
+              {% if r.etiqueta %}{{ r.etiqueta }}{% endif %}
+              {% if r.rol_origen or r.rol_destino %} ({{ r.rol_origen }} / {{ r.rol_destino }}){% endif %}
+              {% if r.clase_asociativa %} · Clase asociativa: <code>{{ r.clase_asociativa }}</code>{% endif %}
+              {% if not r.etiqueta and not r.rol_origen and not r.rol_destino and not r.clase_asociativa %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="subtitulo">No hay relaciones registradas en el diagrama.</p>
+      {% endif %}
+    </section>
+
+    {% if modelo.notas %}
+    <section class="bloque">
+      <h2>5. Notas del Modelo</h2>
+      <ul>
+        {% for nota in modelo.notas %}
+        <li>{{ nota.texto }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>

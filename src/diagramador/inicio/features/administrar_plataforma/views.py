@@ -62,3 +62,16 @@ def actualizar_usuario_admin_view(request: HttpRequest, usuario_id) -> HttpRespo
     except autenticacion_api.ErrorAutenticacion as exc:
         messages.error(request, str(exc))
     return redirect("inicio:administracion")
+
+
+@login_required
+@require_POST
+def reindexar_pgvector_admin_view(request: HttpRequest) -> HttpResponse:
+    if not _es_admin(request.user):
+        return HttpResponseForbidden("Permiso denegado.")
+    resultado = services.reindexar_base_vectorial()
+    if resultado.get("ok"):
+        messages.success(request, resultado.get("mensaje", "Base vectorial reindexada."))
+    else:
+        messages.warning(request, resultado.get("mensaje", "Reindexado parcial con respaldo local."))
+    return redirect("/administracion/?tab=config")

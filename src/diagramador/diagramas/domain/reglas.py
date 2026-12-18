@@ -30,6 +30,13 @@ from .modelo_uml import (
 
 PATRON_IDENTIFICADOR = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 PATRON_MULTIPLICIDAD = re.compile(r"^(\d+|\*)(\.\.(\d+|\*))?$")
+_PALABRAS_CREDENCIAL = ("password", "passwd", "contrasena", "contraseña", "secret", "token")
+_NOMBRES_CREDENCIAL_EXACTOS = {"clave", "clave_acceso", "pin", "pin_seguridad"}
+_SUFIJOS_SEGUROS_HASH = ("hash", "cifrad", "encript", "digest", "salt")
+_PALABRAS_MONETARIAS = (
+    "precio", "monto", "total", "subtotal", "salario", "sueldo",
+    "importe", "tarifa", "costo", "descuento", "saldo", "impuesto",
+)
 
 
 def _es_tipo_uml_valido(tipo_raw: str, nombres_clases: set[str]) -> bool:
@@ -208,6 +215,55 @@ def validar_modelo_uml(modelo: ModeloUML) -> ResultadoValidacion:
                         elemento_nombre=nombre,
                     )
                 )
+            tipo_low = atr.tipo.strip().casefold()
+            es_credencial = (
+                any(k in clave_atr for k in _PALABRAS_CREDENCIAL)
+                or clave_atr in _NOMBRES_CREDENCIAL_EXACTOS
+            )
+            if (
+                es_credencial
+                and tipo_low == "string"
+                and not any(s in clave_atr for s in _SUFIJOS_SEGUROS_HASH)
+            ):
+                hallazgos.append(
+                    HallazgoValidacion(
+                        codigo="SEGURIDAD_CREDENCIAL_PLANA",
+                        severidad="advertencia",
+                        mensaje=f"Seguridad: '{nombre}.{atr.nombre}' parece una credencial en texto plano.",
+                        explicacion="Guardar contraseñas o secretos sin hash y exponerlos en DTOs REST viola OWASP ASVS.",
+                        sugerencia="Renómbralo con sufijo '_hash' (Argon2id/BCrypt) y exclúyelo de las respuestas JSON.",
+                        elemento_id=clase.id,
+                        elemento_nombre=nombre,
+                    )
+                )
+            if tipo_low in {"float", "double"} and any(k in clave_atr for k in _PALABRAS_MONETARIAS):
+                hallazgos.append(
+                    HallazgoValidacion(
+                        codigo="PRECISION_MONETARIA",
+                        severidad="advertencia",
+                        mensaje=f"Precisión financiera: '{nombre}.{atr.nombre}' usa '{atr.tipo}' en un campo monetario.",
+                        explicacion="Float y Double producen errores de redondeo binario IEEE-754 en sumas e impuestos.",
+                        sugerencia="Usa 'BigDecimal' para mapear a NUMERIC(14,2) exacto en PostgreSQL y Java.",
+                        elemento_id=clase.id,
+                        elemento_nombre=nombre,
+                    )
+                )
+
+        if len(clase.atributos) > 12 or len(clase.metodos) > 10:
+            hallazgos.append(
+                HallazgoValidacion(
+                    codigo="ARQ_GOD_CLASS",
+                    severidad="advertencia",
+                    mensaje=(
+                        f"Arquitectura (SRP): '{nombre}' concentra {len(clase.atributos)} atributos "
+                        f"y {len(clase.metodos)} métodos."
+                    ),
+                    explicacion="Las clases sobrecargadas (God Class) dificultan pruebas, evolución y normalización 3FN.",
+                    sugerencia="Divide responsabilidades cohesivas en entidades relacionadas o servicios de dominio.",
+                    elemento_id=clase.id,
+                    elemento_nombre=nombre,
+                )
+            )
 
         metodos_vistos: set[str] = set()
         for met in clase.metodos:

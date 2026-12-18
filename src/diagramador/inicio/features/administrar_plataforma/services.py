@@ -22,6 +22,7 @@ def obtener_contexto_administracion(busqueda: str = "") -> dict:
     usuarios = autenticacion_api.listar_usuarios_plataforma(busqueda=busqueda)
     resumen_usuarios = autenticacion_api.resumen_usuarios_plataforma()
     salud_ia = asistente_ia_api.estado_salud()
+    telemetria_ia = asistente_ia_api.obtener_telemetria_ia()
     matriz_roles_diagrama = colaboracion_api.obtener_matriz_permisos()
 
     motor_bd = connection.vendor
@@ -63,10 +64,15 @@ def obtener_contexto_administracion(busqueda: str = "") -> dict:
         "usuarios": usuarios,
         "resumen_usuarios": resumen_usuarios,
         "salud_ia": salud_ia,
+        "telemetria_ia": telemetria_ia,
         "configuracion": configuracion,
         "matriz_roles_diagrama": matriz_roles_diagrama,
         "busqueda": busqueda,
     }
+
+
+def reindexar_base_vectorial() -> dict:
+    return asistente_ia_api.reindexar_pgvector()
 
 
 def crear_usuario_admin(*, nombre: str, correo: str, password: str, es_admin: bool = False) -> dict:

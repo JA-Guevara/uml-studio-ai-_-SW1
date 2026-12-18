@@ -4,6 +4,7 @@ from .views import (
     actualizar_usuario_admin_view,
     crear_usuario_admin_view,
     panel_administracion_view,
+    reindexar_pgvector_admin_view,
 )
 
 urlpatterns = [
@@ -13,5 +14,10 @@ urlpatterns = [
         "administracion/usuarios/<uuid:usuario_id>/actualizar/",
         actualizar_usuario_admin_view,
         name="admin_actualizar_usuario",
+    ),
+    path(
+        "administracion/ia/reindexar-pgvector/",
+        reindexar_pgvector_admin_view,
+        name="admin_reindexar_pgvector",
     ),
 ]

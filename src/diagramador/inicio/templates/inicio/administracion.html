@@ -140,6 +140,62 @@
 
   <!-- TAB 2: CONFIGURACIÓN Y SALUD -->
   <div x-show="tab === 'config'" x-cloak style="display:grid;gap:14px;">
+    <section class="tarjeta-app">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div>
+          <h2 style="font-size:1.02rem;margin:0;">Telemetría IA Híbrida &amp; Base Vectorial (pgvector)</h2>
+          <p class="campo-ayuda" style="margin:2px 0 0;">
+            Balance real entre inferencia local (Ollama RTX), nube (Gemini) y cobertura de vectores nativos en PostgreSQL.
+          </p>
+        </div>
+        <form method="post" action="{% url 'inicio:admin_reindexar_pgvector' %}">
+          {% csrf_token %}
+          <button type="submit" class="boton boton--sm">Reindexar pgvector ahora</button>
+        </form>
+      </div>
+
+      <div class="rejilla-3" style="gap:12px;margin-bottom:14px;">
+        <div style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);">
+          <span class="etiqueta">IA Local (Ollama / RTX)</span>
+          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:var(--color-primario-hover);">
+            {{ telemetria_ia.local_ollama }} <small style="font-size:0.85rem;font-weight:600;">({{ telemetria_ia.pct_local }}%)</small>
+          </div>
+          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden;">
+            <div style="height:100%;background:#10b981;width:{{ telemetria_ia.pct_local }}%;"></div>
+          </div>
+        </div>
+
+        <div style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);">
+          <span class="etiqueta">IA Nube (Gemini)</span>
+          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:#38bdf8;">
+            {{ telemetria_ia.nube_gemini }} <small style="font-size:0.85rem;font-weight:600;">({{ telemetria_ia.pct_nube }}%)</small>
+          </div>
+          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden;">
+            <div style="height:100%;background:#38bdf8;width:{{ telemetria_ia.pct_nube }}%;"></div>
+          </div>
+        </div>
+
+        <div style="padding:12px;border:1px solid var(--color-borde);border-radius:10px;background:var(--color-superficie-2);">
+          <span class="etiqueta">Cobertura pgvector nativa</span>
+          <div style="font-size:1.45rem;font-weight:800;margin-top:4px;color:{% if telemetria_ia.pct_vector == 100 %}#10b981{% else %}#f59e0b{% endif %};">
+            {{ telemetria_ia.con_vector_nativo }}/{{ telemetria_ia.total_docs }} <small style="font-size:0.85rem;font-weight:600;">({{ telemetria_ia.pct_vector }}%)</small>
+          </div>
+          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:8px;overflow:hidden;">
+            <div style="height:100%;background:{% if telemetria_ia.pct_vector == 100 %}#10b981{% else %}#f59e0b{% endif %};width:{{ telemetria_ia.pct_vector }}%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.8rem;color:var(--color-texto-suave);">
+        <span class="pildora">Respuestas totales: {{ telemetria_ia.total_respuestas }} (Reglas: {{ telemetria_ia.reglas }})</span>
+        <span class="pildora pildora--exito">Propuestas aplicadas: {{ telemetria_ia.solicitudes_aplicadas }}/{{ telemetria_ia.solicitudes_total }}</span>
+        <span class="pildora">Rechazadas: {{ telemetria_ia.solicitudes_rechazadas }}</span>
+        {% for emb in telemetria_ia.motores_embedding %}
+        <span class="pildora pildora--info" style="font-family:var(--fuente-mono);">{{ emb.motor }}: {{ emb.cantidad }}</span>
+        {% endfor %}
+      </div>
+    </section>
+
     {% for bloque in configuracion %}
     <section class="tarjeta-app">
       <h2 style="font-size:1rem;margin-bottom:10px;">{{ bloque.grupo }}</h2>

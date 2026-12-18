@@ -7,6 +7,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from diagramador.generacion.domain.contratos import ArchivoGenerado, PlanGeneracion
+from diagramador.generacion.domain.ddl_postgres import generar_ddl_postgresql
 from diagramador.generacion.domain.tema_flutter import hex_a_dart_color
 
 DIR_PLANTILLAS = Path(__file__).resolve().parent / "plantillas"
@@ -214,6 +215,11 @@ def renderizar_backend_springboot(plan: PlanGeneracion, prefijo: str = "") -> li
             contenido=env.get_template("data.sql.j2").render(
                 plan=plan, semillas_raiz=semillas_raiz, semillas_subclases=semillas_sub
             ),
+            categoria="backend",
+        ),
+        ArchivoGenerado(
+            ruta=r("schema-postgresql.sql"),
+            contenido=generar_ddl_postgresql(plan),
             categoria="backend",
         ),
         ArchivoGenerado(

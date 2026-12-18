@@ -16,6 +16,20 @@ def estado_salud() -> dict:
     return contenedor.estado_salud_ia()
 
 
+def obtener_telemetria_ia() -> dict:
+    """Devuelve métricas de uso IA híbrida (Ollama local vs Gemini) y cobertura pgvector."""
+    from diagramador.asistente_ia.infrastructure import rag
+
+    return rag.resumen_telemetria_ia()
+
+
+def reindexar_pgvector() -> dict:
+    """Recalcula y sincroniza vectores nativos pgvector en toda la base de conocimiento."""
+    from diagramador.asistente_ia.infrastructure import rag
+
+    return rag.reindexar_base_pgvector()
+
+
 def extraer_operaciones_desde_imagen(imagen_bytes: bytes, mime: str = "image/png") -> dict:
     """Extrae operaciones UML desde una foto o captura de cámara para crear un nuevo proyecto."""
     modelo_vacio = {"esquema_version": 2, "clases": [], "relaciones": [], "notas": []}
@@ -113,5 +127,7 @@ __all__ = [
     "extraer_operaciones_desde_imagen",
     "generar_operaciones_desde_texto",
     "listar_chat",
+    "obtener_telemetria_ia",
     "registrar_revision_desde_imagen",
+    "reindexar_pgvector",
 ]

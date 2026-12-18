@@ -38,8 +38,11 @@
     <button type="button" class="boton" :class="tab === 'codigo' ? '' : 'boton--secundario'" @click="tab = 'codigo'">
       2. Preflight y Explorador de código ({{ archivos|length }} archivos)
     </button>
+    <button type="button" class="boton" :class="tab === 'sql' ? '' : 'boton--secundario'" @click="tab = 'sql'">
+      3. Esquema SQL PostgreSQL &amp; 1FN–3FN ({{ normalizacion.puntaje }}/100)
+    </button>
     <button type="button" class="boton" :class="tab === 'descargas' ? '' : 'boton--secundario'" @click="tab = 'descargas'">
-      3. Descargar artefactos ZIP
+      4. Descargar artefactos ZIP
     </button>
   </div>
 
@@ -249,7 +252,67 @@
     </div>
   </section>
 
-  <!-- TAB 3: DESCARGAS COORDINADAS + PARÁMETROS DEL ARTEFACTO -->
+  <!-- TAB 3: ESQUEMA FÍSICO POSTGRESQL + AUDITORÍA 1FN–3FN -->
+  <section x-show="tab === 'sql'" x-cloak>
+    <div class="rejilla-tarjetas" style="margin-bottom:16px;">
+      <article class="tarjeta-app">
+        <span style="font-size:0.78rem;color:var(--color-texto-suave);text-transform:uppercase;">Auditoría 1FN – 3FN</span>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:6px;">
+          <strong style="font-size:1.55rem;">{{ normalizacion.puntaje }}/100</strong>
+          <span class="pildora {% if normalizacion.puntaje >= 90 %}pildora--exito{% elif normalizacion.puntaje >= 70 %}pildora--aviso{% else %}pildora--peligro{% endif %}">
+            {{ normalizacion.nivel }}
+          </span>
+        </div>
+      </article>
+      <article class="tarjeta-app">
+        <span style="font-size:0.78rem;color:var(--color-texto-suave);text-transform:uppercase;">Tablas &amp; ENUMs</span>
+        <div style="margin-top:6px;font-size:1.2rem;font-weight:700;">
+          {{ normalizacion.total_tablas }} tablas · {{ normalizacion.total_enums }} enums
+        </div>
+      </article>
+      <article class="tarjeta-app">
+        <span style="font-size:0.78rem;color:var(--color-texto-suave);text-transform:uppercase;">Integridad referencial</span>
+        <div style="margin-top:6px;font-size:1.2rem;font-weight:700;">
+          {{ normalizacion.total_fks }} FKs · {{ normalizacion.total_tablas_nm }} tablas N:M
+        </div>
+      </article>
+    </div>
+
+    {% if normalizacion.observaciones %}
+    <div style="display:grid;gap:8px;margin-bottom:16px;">
+      {% for obs in normalizacion.observaciones %}
+      <div class="alerta {% if obs.severidad == 'advertencia' %}alerta--aviso{% else %}alerta--info{% endif %}" style="font-size:0.86rem;">
+        <strong>[{{ obs.forma }} · {{ obs.entidad }}]</strong> {{ obs.mensaje }}
+        <div style="opacity:0.86;margin-top:2px;">→ {{ obs.recomendacion }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="alerta alerta--exito" style="margin-bottom:16px;font-size:0.86rem;">
+      El modelo relacional derivado cumple 1FN, 2FN y 3FN sin anomalías detectadas.
+    </div>
+    {% endif %}
+
+    <div class="tarjeta-app">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div>
+          <h2 style="font-size:1rem;margin:0;">Script DDL PostgreSQL 18 (<code>schema-postgresql.sql</code>)</h2>
+          <p style="font-size:0.82rem;color:var(--color-texto-suave);margin:2px 0 0;">
+            Incluido también dentro del ZIP de Spring Boot; listo para ejecutar en <code>psql</code> o pgAdmin.
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="boton boton--secundario boton--xs" @click="copiarSql()">Copiar SQL</button>
+          <a class="boton boton--xs" :href="'{% url 'generacion:descargar_ddl_sql' diagrama_id=diagrama.id %}' + queryOpciones()">
+            Descargar .sql
+          </a>
+        </div>
+      </div>
+      <pre id="bloque-ddl-postgres" class="codigo-bloque" style="max-height:540px;">{{ ddl_sql }}</pre>
+    </div>
+  </section>
+
+  <!-- TAB 4: DESCARGAS COORDINADAS + PARÁMETROS DEL ARTEFACTO -->
   <section x-show="tab === 'descargas'" x-cloak>
     <div class="tarjeta-app" style="margin-bottom:18px;">
       <h2 style="font-size:1rem;margin-bottom:10px;">Parámetros del proyecto generado</h2>
@@ -427,6 +490,13 @@ document.addEventListener('alpine:init', () => {
       if (!this.archivoActivo) return;
       await navigator.clipboard.writeText(this.archivoActivo.contenido);
       window.mostrarToast('success', 'Código copiado al portapapeles.');
+    },
+
+    async copiarSql() {
+      const el = document.getElementById('bloque-ddl-postgres');
+      if (!el) return;
+      await navigator.clipboard.writeText(el.textContent || '');
+      window.mostrarToast('success', 'Script DDL PostgreSQL copiado al portapapeles.');
     },
   }));
 });

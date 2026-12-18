@@ -15,7 +15,11 @@ from diagramador.asistente_ia.domain.reglas import (
     buscar_conocimiento_rag,
     calcular_embedding_local,
 )
-from diagramador.asistente_ia.infrastructure.models import DocumentoConocimiento
+from diagramador.asistente_ia.infrastructure.models import (
+    DocumentoConocimiento,
+    MensajeAsistente,
+    SolicitudAccionIA,
+)
 
 logger = logging.getLogger(__name__)
 MOTOR_LOCAL = "local-ngram"
@@ -288,3 +292,138 @@ def consultar_rag(consulta: str, diagrama_id: str | None = None, top_k: int = 3)
     # en el mismo espacio local. Nunca comparar un hash con un embedding semántico.
     locales = [_serializar_doc(d, calcular_embedding_local(f"{d.titulo}. {d.contenido}")) for d in docs]
     return buscar_conocimiento_rag(consulta, locales, top_k=top_k)
+
+
+def _contar_vectores_nativos_pgvector() -> int:
+    if connection.vendor != "postgresql" or not getattr(settings, "PGVECTOR_ENABLED", False):
+        return 0
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) FROM asistente_ia_conocimiento WHERE embedding_vector IS NOT NULL")
+            fila = cursor.fetchone()
+            return int(fila[0]) if fila else 0
+    except Exception:
+        return 0
+
+
+def resumen_telemetria_ia() -> dict:
+    """Agrega métricas de uso de IA híbrida (local vs nube) y cobertura vectorial pgvector."""
+    asegurar_base_conocimiento()
+    motores_resp = list(
+        MensajeAsistente.objects.filter(rol=MensajeAsistente.ROL_ASISTENTE).values_list("motor", flat=True)
+    )
+    local_ollama = 0
+    nube_gemini = 0
+    reglas = 0
+    for m in motores_resp:
+        low = (m or "").lower()
+        if low.startswith(("ollama", "lmstudio", "local:")):
+            local_ollama += 1
+        elif low.startswith(("gemini", "openai")):
+            nube_gemini += 1
+        else:
+            reglas += 1
+
+    total_resp = len(motores_resp)
+    pct_local = round(local_ollama * 100 / total_resp) if total_resp else 0
+    pct_nube = round(nube_gemini * 100 / total_resp) if total_resp else 0
+    pct_reglas = max(0, 100 - pct_local - pct_nube) if total_resp else 0
+
+    solicitudes_total = SolicitudAccionIA.objects.count()
+    solicitudes_aplicadas = SolicitudAccionIA.objects.filter(estado=SolicitudAccionIA.ESTADO_APLICADA).count()
+    solicitudes_rechazadas = SolicitudAccionIA.objects.filter(estado=SolicitudAccionIA.ESTADO_RECHAZADA).count()
+
+    docs = list(DocumentoConocimiento.objects.values_list("embedding_motor", flat=True))
+    total_docs = len(docs)
+    motores_emb: dict[str, int] = {}
+    for em in docs:
+        clave = em or MOTOR_LOCAL
+        motores_emb[clave] = motores_emb.get(clave, 0) + 1
+
+    pgvector_activo = bool(connection.vendor == "postgresql" and getattr(settings, "PGVECTOR_ENABLED", False))
+    con_vector_nativo = _contar_vectores_nativos_pgvector() if pgvector_activo else 0
+    pct_vector = round(con_vector_nativo * 100 / total_docs) if total_docs else 0
+
+    return {
+        "total_respuestas": total_resp,
+        "local_ollama": local_ollama,
+        "nube_gemini": nube_gemini,
+        "reglas": reglas,
+        "pct_local": pct_local,
+        "pct_nube": pct_nube,
+        "pct_reglas": pct_reglas,
+        "solicitudes_total": solicitudes_total,
+        "solicitudes_aplicadas": solicitudes_aplicadas,
+        "solicitudes_rechazadas": solicitudes_rechazadas,
+        "pgvector_activo": pgvector_activo,
+        "total_docs": total_docs,
+        "con_vector_nativo": con_vector_nativo,
+        "pct_vector": pct_vector,
+        "motores_embedding": [{"motor": k, "cantidad": v} for k, v in sorted(motores_emb.items())],
+    }
+
+
+def reindexar_base_pgvector() -> dict:
+    """Recalcula embeddings semánticos (Ollama/nube) y puebla embedding_vector en PostgreSQL."""
+    asegurar_base_conocimiento()
+    docs = list(DocumentoConocimiento.objects.all())
+    total = len(docs)
+    if not total:
+        return {"ok": True, "total": 0, "actualizados": 0, "motor": MOTOR_LOCAL, "mensaje": "No hay documentos RAG."}
+
+    textos = [f"{d.titulo}. {d.contenido}" for d in docs]
+    real = contenedor.obtener_embeddings(textos)
+    if not real:
+        # Sincronizar al menos la columna pgvector para los documentos cuyo motor ya sea homogéneo
+        pgvector_activo = bool(connection.vendor == "postgresql" and getattr(settings, "PGVECTOR_ENABLED", False))
+        sincronizados = 0
+        if pgvector_activo:
+            try:
+                with transaction.atomic(), connection.cursor() as cursor:
+                    for doc in docs:
+                        if isinstance(doc.embedding, list) and doc.embedding:
+                            cursor.execute(
+                                "UPDATE asistente_ia_conocimiento SET embedding_vector = %s::vector "
+                                "WHERE id = %s AND embedding_vector IS NULL",
+                                [json.dumps(doc.embedding), doc.pk],
+                            )
+                            sincronizados += cursor.rowcount
+            except Exception:
+                logger.warning("No se pudo sincronizar embedding_vector en modo respaldo.")
+        return {
+            "ok": False,
+            "total": total,
+            "actualizados": sincronizados,
+            "motor": MOTOR_LOCAL,
+            "mensaje": (
+                f"Ollama/proveedor de embeddings no respondió ahora; se sincronizaron {sincronizados} "
+                "vectores pendientes con el índice actual. Enciende ia-conectar-vm.ps1 para usar nomic-embed-text."
+            ),
+        }
+
+    proveedor, vectores = real
+    dim = len(vectores[0]) if vectores else 0
+    motor = f"{proveedor}:{dim}"
+    actualizados = 0
+    pgvector_activo = bool(connection.vendor == "postgresql" and getattr(settings, "PGVECTOR_ENABLED", False))
+
+    with transaction.atomic():
+        for doc, vector in zip(docs, vectores):
+            if not vector or len(vector) != dim:
+                continue
+            DocumentoConocimiento.objects.filter(pk=doc.pk).update(embedding=vector, embedding_motor=motor)
+            if pgvector_activo:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "UPDATE asistente_ia_conocimiento SET embedding_vector = %s::vector WHERE id = %s",
+                        [json.dumps(vector), doc.pk],
+                    )
+            actualizados += 1
+
+    return {
+        "ok": True,
+        "total": total,
+        "actualizados": actualizados,
+        "motor": motor,
+        "mensaje": f"Reindexado completo: {actualizados}/{total} documentos con vectores nativos ({motor}).",
+    }

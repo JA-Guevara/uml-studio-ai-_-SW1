@@ -52,6 +52,18 @@ def descargar_fullstack_zip_view(request: HttpRequest, diagrama_id) -> HttpRespo
 
 
 @login_required
+def descargar_ddl_sql_view(request: HttpRequest, diagrama_id) -> HttpResponse:
+    try:
+        datos, nombre = services.generar_archivo_ddl_sql(request.user, diagrama_id, request.GET.dict())
+    except ErrorGeneracion as exc:
+        messages.error(request, str(exc))
+        return redirect("generacion:panel_generacion", diagrama_id=diagrama_id)
+    resp = HttpResponse(datos, content_type="text/sql; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return resp
+
+
+@login_required
 def preflight_json_view(request: HttpRequest, diagrama_id) -> JsonResponse:
     try:
         _, plan = services.preparar_plan_para_usuario(request.user, diagrama_id, request.GET.dict())
