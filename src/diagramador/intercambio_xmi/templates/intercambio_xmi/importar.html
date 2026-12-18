@@ -8,9 +8,9 @@
     <p style="font-size:0.84rem;color:var(--color-texto-suave);margin-bottom:4px;">
       <a href="{% url 'diagramas:lista' %}">← Volver a Mis diagramas</a>
     </p>
-    <h1>Importar desde Enterprise Architect (XMI 1.1)</h1>
+    <h1>Importar desde Enterprise Architect (XMI 1.1 / 2.1)</h1>
     <p class="cabecera-pagina__subtitulo">
-      Preserva clases, interfaces, abstractas, enumeraciones, visibilidad, parámetros, reglas de negocio, las 7 relaciones UML 2.5, clases asociativas y posiciones del lienzo.
+      Detecta automáticamente XMI 1.1 nativo de EA y XMI 2.1 / UML 2.5. Preserva clases, interfaces, abstractas, enumeraciones, visibilidad, parámetros, reglas de negocio, las 7 relaciones UML 2.5, clases asociativas, notas y posiciones del lienzo.
     </p>
   </div>
 </div>
@@ -71,14 +71,22 @@
   </section>
 
   <section class="tarjeta-app">
-    <h2 style="font-size:1.05rem;margin-bottom:10px;">Compatibilidad sin pérdida (ida y vuelta)</h2>
+    <h2 style="font-size:1.05rem;margin-bottom:10px;">Compatibilidad editable (ida y vuelta con Enterprise Architect)</h2>
     <ul style="padding-left:18px;font-size:0.88rem;color:var(--color-texto-suave);display:grid;gap:8px;">
-      <li><strong>Clases y clasificadores:</strong> Clases concretas, interfaces, abstractas (<code>isAbstract</code>), enumeraciones y estereotipos.</li>
-      <li><strong>Miembros:</strong> Visibilidad (<code>+ - # ~</code>), <code>static</code>, clave primaria, parámetros y especificaciones de reglas de negocio.</li>
-      <li><strong>Relaciones UML 2.5:</strong> Asociación, dirigida, agregación (<code>shared</code>), composición (<code>composite</code>), herencia (<code>Generalization</code>), realización (<code>Realisation</code>), dependencia y <strong>clase asociativa</strong> (<code>associationclass</code>).</li>
-      <li><strong>Geometría:</strong> Restaura coordenadas <code>Left/Top/Right/Bottom</code> de <code>UML:DiagramElement</code>.</li>
-      <li><strong>Seguridad XML:</strong> Análisis seguro con <code>lxml</code> sin resolución de entidades externas (XXE deshabilitado).</li>
+      <li><strong>Formatos detectados automáticamente:</strong> <code>XMI 1.1</code> (nativo EA, validado contra <code>UML_EA.DTD</code>) y <code>XMI 2.1 / UML 2.5</code> (con <code>xmi:Extension</code> de EA 15/16).</li>
+      <li><strong>Clases y clasificadores:</strong> Clases concretas, interfaces, abstractas (<code>isAbstract</code>), enumeraciones con literales y estereotipos.</li>
+      <li><strong>Miembros:</strong> Visibilidad (<code>+ - # ~</code>), <code>static</code>, clave primaria, valores por defecto, parámetros y especificaciones de reglas de negocio.</li>
+      <li><strong>Relaciones UML 2.5:</strong> Asociación, dirigida, agregación (<code>Weak</code>), composición (<code>Strong</code>), herencia, realización, dependencia, <strong>clase asociativa</strong> y enlaces de notas (<code>NoteLink</code>).</li>
+      <li><strong>Geometría y seguridad:</strong> Restaura coordenadas <code>Left/Top/Right/Bottom</code> y analiza con <code>lxml</code> sin resolución de entidades externas (XXE bloqueado).</li>
     </ul>
+    <div style="margin-top:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--color-borde);background:rgba(16,185,129,0.06);font-size:0.84rem;color:var(--color-texto-suave);">
+      <strong style="color:var(--color-texto);display:block;margin-bottom:6px;">Cómo exportar desde Enterprise Architect (EA 15/16):</strong>
+      <ol style="padding-left:18px;margin:0;display:grid;gap:4px;">
+        <li>Selecciona tu paquete de clases en el <em>Project Browser</em>.</li>
+        <li>Ve a <strong>Publish → Export Package to Native/XMI File</strong>.</li>
+        <li>Elige <strong>UML 1.3 (XMI 1.1)</strong> o <strong>UML 2.1 (XMI 2.1)</strong> con <em>Export Diagrams</em> activado y sube el archivo aquí.</li>
+      </ol>
+    </div>
   </section>
 </div>
 {% endblock %}

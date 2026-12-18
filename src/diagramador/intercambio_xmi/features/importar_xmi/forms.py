@@ -7,7 +7,7 @@ from django import forms
 class ImportarXMIForm(forms.Form):
     archivo = forms.FileField(
         label="Archivo XMI / XML de Enterprise Architect",
-        help_text="Soporta XMI 1.1 exportado desde Enterprise Architect o desde este diagramador (máx. 5 MB).",
+        help_text="Detecta automáticamente XMI 1.1 (EA nativo) y XMI 2.1 / UML 2.5 (máx. 10 MB).",
     )
     titulo = forms.CharField(
         label="Título del nuevo diagrama (opcional)",
@@ -32,6 +32,6 @@ class ImportarXMIForm(forms.Form):
 
     def clean_archivo(self):
         archivo = self.cleaned_data["archivo"]
-        if archivo.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("El archivo XMI supera el límite de 5 MB.")
+        if archivo.size > 10 * 1024 * 1024:
+            raise forms.ValidationError("El archivo XMI supera el límite de 10 MB.")
         return archivo

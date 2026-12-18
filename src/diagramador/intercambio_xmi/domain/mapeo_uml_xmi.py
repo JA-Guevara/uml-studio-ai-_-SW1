@@ -1,4 +1,4 @@
-"""Reglas puras de mapeo bidireccional UML 2.5 ↔ XMI 1.1 (Enterprise Architect)."""
+"""Reglas puras de mapeo bidireccional UML 2.5 ↔ XMI 1.1 / XMI 2.1 (Enterprise Architect)."""
 from __future__ import annotations
 
 import json
@@ -22,9 +22,11 @@ XMI_A_VISIBILIDAD = {
 TIPOS_XMI_A_UML = {
     "int": "Integer",
     "integer": "Integer",
+    "unlimitednatural": "Integer",
     "long": "Long",
     "double": "Double",
     "float": "Double",
+    "real": "Double",
     "decimal": "BigDecimal",
     "bigdecimal": "BigDecimal",
     "char": "String",
@@ -43,6 +45,8 @@ TIPOS_XMI_A_UML = {
     "void": "void",
 }
 
+_PREFIJO_TIPO_EA_RE = re.compile(r"^EA(?:Java|CSharp|CPP|Python|PHP|none|VBNet|JS)_", re.IGNORECASE)
+
 
 def visibilidad_a_xmi(simbolo: str) -> str:
     return VISIBILIDAD_A_XMI.get((simbolo or "+").strip(), "public")
@@ -59,7 +63,48 @@ def normalizar_tipo_desde_xmi(tipo: str | None) -> str:
     limpio = (tipo or "").strip()
     if not limpio:
         return "String"
+    if "#" in limpio:
+        limpio = limpio.rsplit("#", 1)[-1].strip()
+    elif "/" in limpio and (limpio.startswith("http") or limpio.startswith("pathmap:")):
+        limpio = limpio.rsplit("/", 1)[-1].strip()
+    limpio = _PREFIJO_TIPO_EA_RE.sub("", limpio).strip()
+    if not limpio or limpio.lower() in {"uml:property", "property", "uml:attribute", "attribute"}:
+        return "String"
     return TIPOS_XMI_A_UML.get(limpio.lower(), limpio)
+
+
+def limpiar_rol_ea(valor: str | None) -> str:
+    """Elimina prefijos de visibilidad (+ - # ~) que EA agrega a etiquetas lt/rt."""
+    texto = (valor or "").strip()
+    if texto and texto[0] in "+-#~":
+        texto = texto[1:].strip()
+    return texto
+
+
+def parsear_multiplicidad_xmi21(mult: str | None) -> tuple[str, str]:
+    """Descompone una multiplicidad UML ('0..*', '1', '1..*') en (lower, upper) para XMI 2.1."""
+    texto = (mult or "").strip()
+    if not texto:
+        return "1", "1"
+    if ".." in texto:
+        low, up = texto.split("..", 1)
+        return (low.strip() or "0"), (up.strip() or "*")
+    if texto == "*":
+        return "0", "*"
+    return texto, texto
+
+
+def formatear_multiplicidad_xmi21(lower: str | None, upper: str | None) -> str:
+    """Reconstruye la multiplicidad UML desde lowerValue/upperValue de XMI 2.1."""
+    low = (lower or "").strip()
+    up = (upper or "").strip()
+    if up == "-1":
+        up = "*"
+    if low == "-1":
+        low = "*"
+    if low and up:
+        return low if low == up else f"{low}..{up}"
+    return up or low
 
 
 def id_xmi_seguro(identificador: str) -> str:
@@ -87,6 +132,9 @@ def parsear_geometria_ea(geometria: str | None) -> tuple[float, float, float, fl
         top = valores["top"]
         right = valores.get("right", left + 230.0)
         bottom = valores.get("bottom", top + 140.0)
+        # En XMI 2.1 de Enterprise Architect el eje Y suele exportarse negativo (Top=-100;Bottom=-220).
+        if top < 0 and bottom < 0 and bottom < top:
+            top, bottom = abs(top), abs(bottom)
         ancho = abs(right - left)
         alto = abs(bottom - top)
         return left, top, ancho or 230.0, alto or 150.0

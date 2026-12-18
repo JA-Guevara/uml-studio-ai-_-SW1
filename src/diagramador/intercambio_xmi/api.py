@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 from diagramador.intercambio_xmi.infrastructure.xml_lxml import (
-    exportar_a_xmi_ea,
+    exportar_a_xmi,
     importar_desde_xmi,
 )
 
 
-def exportar_modelo_xmi(modelo: dict, titulo: str = "Diagrama UML") -> str:
-    return exportar_a_xmi_ea(modelo, titulo=titulo)
+def exportar_modelo_xmi(modelo: dict, titulo: str = "Diagrama UML", *, formato: str = "1.1") -> str:
+    return exportar_a_xmi(modelo, titulo=titulo, formato=formato)
 
 
 def importar_modelo_xmi(contenido_bytes: bytes, nombre_archivo: str = "modelo.xmi") -> dict:
