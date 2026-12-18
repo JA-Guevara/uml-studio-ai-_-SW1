@@ -140,4 +140,28 @@ class SyncApiService {
     }
     return false;
   }
+
+  /// Consulta opcional a `POST /api/asistente/interpretar` en Spring Boot (Ollama local o API configurada).
+  /// Solo se invoca cuando el intérprete offline del teléfono no entiende una frase compleja.
+  /// Devuelve `null` sin errores si el celular está desconectado o Ollama está apagado.
+  Future<Map<String, dynamic>?> interpretarConAsistente(String texto) async {
+    final limpio = texto.trim();
+    if (limpio.isEmpty) return null;
+    try {
+      final res = await client
+          .post(
+            Uri.parse(_url('/api/asistente/interpretar')),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'texto': limpio}),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      final cuerpo = jsonDecode(res.body);
+      if (cuerpo is! Map<String, dynamic>) return null;
+      if (cuerpo['disponible'] != true || cuerpo['ok'] != true) return null;
+      return cuerpo;
+    } catch (_) {
+      return null;
+    }
+  }
 }

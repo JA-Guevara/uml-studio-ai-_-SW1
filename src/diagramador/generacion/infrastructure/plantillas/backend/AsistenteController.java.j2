@@ -1,0 +1,277 @@
+package {{ plan.opciones.paquete_java }}.controller;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * Puente opcional entre la app Flutter y la IA local (Ollama en localhost:11434) o API compatible.
+ * El celular nunca habla directo con Ollama ni guarda credenciales: toda propuesta vuelve a Flutter
+ * para que el usuario la revise y confirme en el formulario.
+ */
+@RestController
+@RequestMapping("/api/asistente")
+@CrossOrigin(origins = "*")
+public class AsistenteController {
+
+    private static final Map<String, List<String>> CATALOGO = new LinkedHashMap<>();
+    static {
+{% for ent in entidades_concretas %}
+        CATALOGO.put(
+            "{{ ent.nombre }}",
+            List.of({% for a in ent.campos_requeridos_dto %}"{{ a.nombre_camel }}"{% if not loop.last %}, {% endif %}{% endfor %})
+        );
+{% endfor %}
+    }
+
+    private static final Set<String> ACCIONES_VALIDAS = Set.of(
+        "crear", "listar", "actualizar", "eliminar", "sincronizar", "desconocido"
+    );
+
+    private final ObjectMapper mapper;
+    private final HttpClient httpClient;
+
+    public AsistenteController(ObjectMapper objectMapper) {
+        this.mapper = objectMapper;
+        this.httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(2))
+            .build();
+    }
+
+    @GetMapping("/estado")
+    public Map<String, Object> estado() {
+        String ollamaUrl = resolverEnv("OLLAMA_URL", "AI_OLLAMA_URL", "http://127.0.0.1:11434");
+        String ollamaModelo = resolverEnv("OLLAMA_MODELO", "OLLAMA_MODEL", resolverEnv("AI_OLLAMA_MODEL", "", "qwen2.5-coder:3b"));
+        boolean tieneApiExterna = !resolverEnv("AI_API_KEY", "", "").isBlank()
+            && !resolverEnv("AI_BASE_URL", "", "").isBlank();
+        return Map.of(
+            "ok", true,
+            "ollamaUrl", ollamaUrl,
+            "ollamaModelo", ollamaModelo,
+            "respaldoExternoConfigurado", tieneApiExterna,
+            "entidades", CATALOGO.keySet()
+        );
+    }
+
+    @PostMapping("/interpretar")
+    public Map<String, Object> interpretar(@RequestBody Map<String, Object> body) {
+        String texto = body != null && body.get("texto") != null ? String.valueOf(body.get("texto")).trim() : "";
+        if (texto.isBlank()) {
+            return Map.of(
+                "ok", false,
+                "disponible", true,
+                "accion", "desconocido",
+                "mensaje", "Escribe o dicta una instrucción para interpretar."
+            );
+        }
+        if (texto.length() > 500) {
+            texto = texto.substring(0, 500);
+        }
+
+        String promptSistema = construirPromptSistema();
+
+        // 1. Prioridad: Ollama local en la PC (100 % sin internet)
+        String ollamaUrl = resolverEnv("OLLAMA_URL", "AI_OLLAMA_URL", "http://127.0.0.1:11434");
+        String ollamaModelo = resolverEnv("OLLAMA_MODELO", "OLLAMA_MODEL", resolverEnv("AI_OLLAMA_MODEL", "", "qwen2.5-coder:3b"));
+        Map<String, Object> resultadoOllama = consultarOllama(ollamaUrl, ollamaModelo, promptSistema, texto);
+        if (resultadoOllama != null) {
+            return resultadoOllama;
+        }
+
+        // 2. Respaldo opcional si se configuró Gemini / OpenAI-compatible en .env
+        String apiKey = resolverEnv("AI_API_KEY", "", "");
+        String baseUrl = resolverEnv("AI_BASE_URL", "", "");
+        String apiModel = resolverEnv("AI_MODEL", "", "gemini-3.5-flash-lite");
+        if (!apiKey.isBlank() && !baseUrl.isBlank()) {
+            Map<String, Object> resultadoExterno = consultarOpenAiCompatible(baseUrl, apiKey, apiModel, promptSistema, texto);
+            if (resultadoExterno != null) {
+                return resultadoExterno;
+            }
+        }
+
+        return Map.of(
+            "ok", false,
+            "disponible", false,
+            "accion", "desconocido",
+            "mensaje", "Asistente IA no disponible; la app continúa con su intérprete offline."
+        );
+    }
+
+    private String construirPromptSistema() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Eres el asistente de voz de la app {{ plan.titulo }}. ");
+        sb.append("Traduce la frase del usuario en español a un único objeto JSON válido sin texto extra.\n");
+        sb.append("Entidades y campos disponibles:\n");
+        for (var entry : CATALOGO.entrySet()) {
+            sb.append("- ").append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
+        }
+        sb.append("Responde SOLO JSON con este formato exacto:\n");
+        sb.append("{\"accion\":\"crear|listar|actualizar|eliminar|sincronizar|desconocido\",");
+        sb.append("\"entidad\":\"NombreExactoONull\",\"valores\":{\"campo\":\"valor\"},");
+        sb.append("\"mensaje\":\"Confirmación breve en español\"}\n");
+        sb.append("Reglas: usa solo entidades y campos de la lista; si no entiendes usa accion=\"desconocido\".");
+        return sb.toString();
+    }
+
+    private Map<String, Object> consultarOllama(String baseUrl, String modelo, String sistema, String usuario) {
+        try {
+            String endpoint = baseUrl.replaceAll("/+$", "") + "/api/chat";
+            Map<String, Object> payload = Map.of(
+                "model", modelo,
+                "stream", false,
+                "format", "json",
+                "keep_alive", "10m",
+                "options", Map.of("temperature", 0.1, "num_ctx", 2048, "num_predict", 300),
+                "messages", List.of(
+                    Map.of("role", "system", "content", sistema),
+                    Map.of("role", "user", "content", usuario)
+                )
+            );
+            HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(endpoint))
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(12))
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload)))
+                .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                return null;
+            }
+            JsonNode raiz = mapper.readTree(resp.body());
+            String contenido = raiz.path("message").path("content").asText("");
+            if (contenido.isBlank()) {
+                contenido = raiz.path("response").asText("");
+            }
+            return normalizarRespuestaIA(contenido, "ollama:" + modelo);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> consultarOpenAiCompatible(
+        String baseUrl, String apiKey, String modelo, String sistema, String usuario
+    ) {
+        try {
+            String endpoint = baseUrl.replaceAll("/+$", "") + "/chat/completions";
+            Map<String, Object> payload = Map.of(
+                "model", modelo,
+                "temperature", 0.1,
+                "response_format", Map.of("type", "json_object"),
+                "messages", List.of(
+                    Map.of("role", "system", "content", sistema),
+                    Map.of("role", "user", "content", usuario)
+                )
+            );
+            HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(endpoint))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + apiKey)
+                .timeout(Duration.ofSeconds(12))
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload)))
+                .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                return null;
+            }
+            JsonNode raiz = mapper.readTree(resp.body());
+            String contenido = raiz.path("choices").path(0).path("message").path("content").asText("");
+            return normalizarRespuestaIA(contenido, "externo:" + modelo);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> normalizarRespuestaIA(String rawJson, String motor) {
+        if (rawJson == null || rawJson.isBlank()) {
+            return null;
+        }
+        try {
+            String limpio = rawJson.trim();
+            int ini = limpio.indexOf('{');
+            int fin = limpio.lastIndexOf('}');
+            if (ini >= 0 && fin > ini) {
+                limpio = limpio.substring(ini, fin + 1);
+            }
+            JsonNode nodo = mapper.readTree(limpio);
+            String accionRaw = nodo.path("accion").asText("desconocido").trim().toLowerCase(Locale.ROOT);
+            String accion = switch (accionRaw) {
+                case "create", "crear", "nuevo", "registrar" -> "crear";
+                case "update", "actualizar", "editar", "modificar" -> "actualizar";
+                case "delete", "eliminar", "borrar" -> "eliminar";
+                case "list", "get", "listar", "mostrar" -> "listar";
+                case "sync", "sincronizar" -> "sincronizar";
+                default -> ACCIONES_VALIDAS.contains(accionRaw) ? accionRaw : "desconocido";
+            };
+
+            String entidadSolicitada = nodo.path("entidad").isNull() ? "" : nodo.path("entidad").asText("").trim();
+            String entidadValida = null;
+            for (String clave : CATALOGO.keySet()) {
+                if (clave.equalsIgnoreCase(entidadSolicitada)) {
+                    entidadValida = clave;
+                    break;
+                }
+            }
+            if (!"sincronizar".equals(accion) && entidadValida == null) {
+                accion = "desconocido";
+            }
+
+            Map<String, String> valores = new LinkedHashMap<>();
+            if (entidadValida != null && nodo.path("valores").isObject()) {
+                List<String> permitidos = CATALOGO.get(entidadValida);
+                var iter = nodo.path("valores").fields();
+                while (iter.hasNext()) {
+                    var campo = iter.next();
+                    String nombreCampo = permitidos.stream()
+                        .filter(p -> p.equalsIgnoreCase(campo.getKey()))
+                        .findFirst()
+                        .orElse(null);
+                    if (nombreCampo != null && !campo.getValue().isNull()) {
+                        String val = campo.getValue().asText("").trim();
+                        if (!val.isBlank()) {
+                            valores.put(nombreCampo, val);
+                        }
+                    }
+                }
+            }
+
+            String mensaje = nodo.path("mensaje").asText("").trim();
+            if (mensaje.isBlank()) {
+                mensaje = "desconocido".equals(accion)
+                    ? "No pude identificar una operación válida."
+                    : "Propuesta lista (" + motor + "): revisa y confirma.";
+            }
+
+            Map<String, Object> salida = new LinkedHashMap<>();
+            salida.put("ok", !"desconocido".equals(accion));
+            salida.put("disponible", true);
+            salida.put("motor", motor);
+            salida.put("accion", accion);
+            salida.put("entidad", entidadValida);
+            salida.put("valores", valores);
+            salida.put("mensaje", mensaje);
+            return salida;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String resolverEnv(String primaria, String secundaria, String defecto) {
+        String v = System.getenv(primaria);
+        if (v != null && !v.isBlank()) return v.trim();
+        if (secundaria != null && !secundaria.isBlank()) {
+            String v2 = System.getenv(secundaria);
+            if (v2 != null && !v2.isBlank()) return v2.trim();
+        }
+        return defecto;
+    }
+}

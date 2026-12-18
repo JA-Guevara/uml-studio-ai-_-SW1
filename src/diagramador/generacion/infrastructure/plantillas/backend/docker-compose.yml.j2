@@ -2,7 +2,7 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: {{ plan.slug | replace('-', '_') }}
+      POSTGRES_DB: {{ plan.opciones.nombre_paquete_flutter }}
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local}
     # PostgreSQL solo se comunica con la API dentro de la red de Compose.
@@ -12,6 +12,15 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    # Redis queda listo para caché/sesiones dentro de la red interna de Compose.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   api:
     image: maven:3.9-eclipse-temurin-17
     working_dir: /app
@@ -19,12 +28,17 @@ services:
       - ./:/app
     command: mvn spring-boot:run
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/{{ plan.slug | replace('-', '_') }}
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://db:5432/{{ plan.opciones.nombre_paquete_flutter }}}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-${POSTGRES_PASSWORD:-changeme_local}}
       SPRING_SQL_INIT_MODE: ${SPRING_SQL_INIT_MODE:-never}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
       - "${API_BIND_HOST:-127.0.0.1}:{{ plan.opciones.puerto_servidor }}:{{ plan.opciones.puerto_servidor }}"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy

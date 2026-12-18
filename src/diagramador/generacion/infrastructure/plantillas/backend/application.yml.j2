@@ -5,7 +5,7 @@ spring:
   application:
     name: {{ plan.opciones.nombre_artefacto }}
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:{{ plan.slug | replace('-', '_') }};DB_CLOSE_DELAY=-1}
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:{{ plan.opciones.nombre_paquete_flutter }};DB_CLOSE_DELAY=-1}
     username: ${SPRING_DATASOURCE_USERNAME:sa}
     password: ${SPRING_DATASOURCE_PASSWORD:}
   jpa:
@@ -17,6 +17,11 @@ spring:
     init:
       # H2 de demostración recibe semillas; una base persistente no se resembra al reiniciar.
       mode: ${SPRING_SQL_INIT_MODE:embedded}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
 
 springdoc:
   swagger-ui:

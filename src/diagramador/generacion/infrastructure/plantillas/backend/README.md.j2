@@ -2,18 +2,26 @@
 
 Generado automáticamente desde **Diagramador UML 2.5** (hash de plan `{{ plan.canonical_hash }}`).
 
-## Inicio rápido
+## Inicio rápido (sin Docker · descomprimir y ejecutar)
 
-1. Con H2 en memoria (sin configurar BD externa):
-   ```bash
-   mvn spring-boot:run
-   ```
-2. Con PostgreSQL y Docker Compose:
-   ```bash
-   docker compose up
-   ```
-3. Documentación OpenAPI / Swagger UI: `http://localhost:{{ plan.opciones.puerto_servidor }}/swagger-ui.html`
-4. Pruebas listas: importa `postman_collection.json` en Postman o ejecuta `requests.http`.
+1. **Con PostgreSQL (local o externo) usando URL directa:**
+   - Copia `.env.example` a `.env` y pega tu `DATABASE_URL=postgresql://usuario:clave@host:5432/{{ plan.opciones.nombre_paquete_flutter }}` (y opcionalmente `REDIS_URL`).
+   - Las tablas y claves foráneas se crean automáticamente al arrancar (`hibernate.ddl-auto: update`).
+   - Windows (PowerShell): `.\ejecutar.ps1` (si no tienes Maven instalado, lo descarga automáticamente en `.tools/`).
+   - Linux / macOS: `sh ./ejecutar.sh`
+2. **IA local opcional para frases de voz complejas (`POST /api/asistente/interpretar`):**
+   - Si deseas que la app móvil entienda frases libres en lenguaje natural (además de su intérprete offline integrado), enciende Ollama en tu PC antes de la demo (p. ej. `..\ia-local\ia-encender.ps1`) con `OLLAMA_URL=http://127.0.0.1:11434` y `OLLAMA_MODELO=qwen2.5-coder:3b`.
+   - Si Ollama está apagado, el backend responde `disponible: false` al instante y la app continúa sin errores con su intérprete en el dispositivo.
+3. **Modo 100 % sin internet (para defensa offline):**
+   - Ejecuta una primera vez con red para llenar el caché de Maven (`~/.m2` y `.tools/`).
+   - Luego puedes desconectar Internet y arrancar contra tu PostgreSQL local con: `.\ejecutar.ps1 -Offline`.
+3. **Demo instantánea sin configurar BD (H2 en memoria + datos semilla):**
+   - Ejecuta `.\ejecutar.ps1` sin crear `.env`.
+4. **Producción (JAR ejecutable):**
+   - `mvn -DskipTests package` y luego `java -jar target/{{ plan.opciones.nombre_artefacto }}-1.0.0.jar` con `DATABASE_URL` y `PORT`.
+5. **Con Docker Compose (opcional):** `docker compose up`.
+6. Documentación OpenAPI / Swagger UI: `http://localhost:{{ plan.opciones.puerto_servidor }}/swagger-ui.html`
+7. Pruebas listas: importa `postman_collection.json` en Postman o ejecuta `requests.http`.
 
 ## Entidades generadas ({{ plan.entidades | length }})
 {% for entidad in plan.entidades %}

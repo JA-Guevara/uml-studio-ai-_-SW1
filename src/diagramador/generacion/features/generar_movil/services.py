@@ -43,4 +43,4 @@ def generar_zip_movil(usuario, diagrama_id, params: dict | None = None) -> tuple
         total_archivos=len(archivos),
         tamano_bytes=len(contenido),
     )
-    return contenido, f"{resumen['slug']}-flutter.zip"
+    return contenido, f"{plan.opciones.nombre_artefacto}-flutter.zip"

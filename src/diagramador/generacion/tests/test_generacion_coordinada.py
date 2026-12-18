@@ -110,11 +110,96 @@ def test_reglas_negocio_metodo_compilan_a_validaciones_java_reales():
     plan = construir_plan_generacion(modelo, titulo="Ventas", slug="ventas")
     archivos = {a.ruta: a.contenido for a in renderizar_backend_springboot(plan)}
     servicio = next(v for k, v in archivos.items() if k.endswith("PedidoService.java"))
-    assert "import com.diagramador.app.model.EstadoPedido;" in servicio
+    assert "import com.diagramador.ventas.model.EstadoPedido;" in servicio
     assert "if (entidad.getEstado() != EstadoPedido.BORRADOR)" in servicio
     assert "entidad.setEstado(EstadoPedido.CONFIRMADO);" in servicio
     assert 'txtRegla2.length() < 3' in servicio
     assert "// Precondición declarada en UML: El pedido tiene ítems" in servicio
+
+
+def test_backend_generado_incluye_env_postgres_redis_y_scripts_arranque():
+    plan = _plan()
+    archivos = {a.ruta: a.contenido for a in renderizar_backend_springboot(plan)}
+    assert ".env.example" in archivos
+    assert "DATABASE_URL" in archivos[".env.example"]
+    assert "OLLAMA_URL" in archivos[".env.example"]
+    assert "REDIS_URL" in archivos[".env.example"]
+    assert "SPRING_DATASOURCE_URL" in archivos[".env.example"]
+    assert "REDIS_HOST" in archivos[".env.example"]
+    app_java = next(v for k, v in archivos.items() if k.endswith("/Application.java"))
+    assert "aplicarUrlsDeEntorno" in app_java and "jdbc:postgresql://" in app_java
+    asistente_java = next(v for k, v in archivos.items() if k.endswith("/AsistenteController.java"))
+    assert '/api/asistente' in asistente_java and '/api/chat' in asistente_java
+    assert plan.opciones.nombre_artefacto == "prueba"
+    assert plan.opciones.nombre_paquete_flutter == "prueba"
+    assert plan.opciones.paquete_java == "com.diagramador.prueba"
+    assert "ejecutar.ps1" in archivos and "spring-boot:run" in archivos["ejecutar.ps1"]
+    assert "apache-maven" in archivos["ejecutar.ps1"] and "-Offline" in archivos["ejecutar.ps1"]
+    assert "ejecutar.sh" in archivos and "mvn spring-boot:run" in archivos["ejecutar.sh"]
+    assert "redis:" in archivos["docker-compose.yml"]
+
+    movil = {a.ruta: a.contenido for a in renderizar_movil_flutter(plan)}
+    assert "name: prueba" in movil["pubspec.yaml"]
+    assert ".env.example" in movil and "API_BASE_URL" in movil[".env.example"]
+    assert "ejecutar.ps1" in movil and "adb reverse" in movil["ejecutar.ps1"]
+    assert "interpretarConAsistente" in movil["lib/services/sync_service.dart"]
+    assert "relacionesFk" in movil["lib/screens/home_screen.dart"]
+    assert "DropdownButtonFormField" in movil["lib/screens/home_screen.dart"]
+
+
+def test_normaliza_siglas_mayusculas_y_tildes_sin_colision_jackson():
+    modelo = {
+        "clases": [
+            {
+                "id": "cli",
+                "nombre": "Cliente",
+                "tipo_elemento": "clase",
+                "atributos": [
+                    {"nombre": "CI", "tipo": "String", "es_nulo": False},
+                    {"nombre": "Nombre", "tipo": "String", "es_nulo": False},
+                    {"nombre": "Teléfono", "tipo": "String", "es_nulo": False},
+                ],
+            },
+            {
+                "id": "trx",
+                "nombre": "Transacción",
+                "tipo_elemento": "clase",
+                "atributos": [
+                    {"nombre": "ID", "tipo": "UUID", "es_clave_primaria": False, "es_nulo": False},
+                    {"nombre": "Fecha_Ven", "tipo": "LocalDate", "es_nulo": False},
+                    {"nombre": "Monto total", "tipo": "BigDecimal", "es_nulo": False},
+                ],
+            },
+        ],
+        "relaciones": [],
+    }
+    plan = construir_plan_generacion(modelo, titulo="Sistema Ventas", slug="a3eo69eq7w")
+    assert plan.opciones.nombre_artefacto == "sistema-ventas"
+    assert plan.opciones.paquete_java == "com.diagramador.sistema_ventas"
+    assert plan.opciones.nombre_paquete_flutter == "sistema_ventas"
+
+    archivos = {a.ruta: a.contenido for a in renderizar_backend_springboot(plan)}
+    cliente_java = next(v for k, v in archivos.items() if k.endswith("/model/Cliente.java"))
+    assert 'name = "ci"' in cliente_java and "private String ci;" in cliente_java
+    assert 'name = "telefono"' in cliente_java and "private String telefono;" in cliente_java
+    assert "telfono" not in cliente_java and 'name = "c_i"' not in cliente_java
+
+    trx_java = next(v for k, v in archivos.items() if k.endswith("/model/Transaccion.java"))
+    trx_dto = next(v for k, v in archivos.items() if k.endswith("/dto/TransaccionDto.java"))
+    assert "@Id" in trx_java and "private UUID id;" in trx_java
+    assert "private UUID iD;" not in trx_java and "getID()" not in trx_dto
+    assert trx_dto.count("getId()") == 1
+    assert "private LocalDate fechaVen;" in trx_dto
+    assert "private BigDecimal montoTotal;" in trx_dto
+
+
+def test_opciones_servicio_usan_titulo_en_vez_de_slug_aleatorio():
+    from diagramador.generacion.features.generar_backend.services import _construir_opciones
+
+    opts = _construir_opciones("Tienda de Electrodomésticos", "a3eo69eq7w")
+    assert opts.nombre_artefacto == "tienda-de-electrodomesticos"
+    assert opts.paquete_java == "com.diagramador.tienda_de_electrodomesticos"
+    assert opts.nombre_paquete_flutter == "tienda_de_electrodomesticos"
 
 
 @pytest.mark.skipif(os.environ.get("RUN_GENERATED_FLUTTER") != "1",

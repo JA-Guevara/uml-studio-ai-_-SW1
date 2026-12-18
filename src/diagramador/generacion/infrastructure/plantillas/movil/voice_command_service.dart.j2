@@ -117,19 +117,7 @@ class VoiceCommandService {
 
     final editar = ['edita', 'modifica', 'actualiza'].any(verbo.startsWith);
     if (editar || ['crea', 'nuev', 'registra'].any(verbo.startsWith)) {
-      final valores = <String, String>{};
-      // Ejemplo: «crear cliente nombre Ana, correo ana@ejemplo.com».
-      // Solo se extraen campos expresamente mencionados.
-      for (final segmento in transcripcion.split(RegExp(r'[,;]'))) {
-        for (final campo in campos) {
-          final etiqueta = campo.replaceAllMapped(RegExp(r'[A-Z]'), (m) => ' ${m.group(0)!}').toLowerCase();
-          final patron = RegExp('\\b(?:${RegExp.escape(campo)}|${RegExp.escape(etiqueta)})\\s*[:=]?\\s+(.+)\$', caseSensitive: false);
-          final match = patron.firstMatch(segmento);
-          if (match != null) {
-            valores[campo] = match.group(1)!.trim();
-          }
-        }
-      }
+      final valores = _extraerValoresCampos(transcripcion, entidadDetectada, campos);
       return VoiceIntentResult(
         accion: editar ? 'actualizar' : 'crear',
         entidad: entidadDetectada,
@@ -150,5 +138,78 @@ class VoiceCommandService {
       entidad: entidadDetectada,
       mensaje: 'Mostrando registros de $entidadDetectada.',
     );
+  }
+
+  /// Extrae pares campo-valor tanto con comas («nombre Ana, telefono 700»)
+  /// como en frases continuas sin comas («crear producto refrigerador precio 4500»).
+  Map<String, String> _extraerValoresCampos(
+    String transcripcion,
+    String entidad,
+    List<String> campos,
+  ) {
+    final valores = <String, String>{};
+    if (campos.isEmpty) return valores;
+
+    // 1. Coincidencia por segmentos separados por coma o punto y coma
+    for (final segmento in transcripcion.split(RegExp(r'[,;]'))) {
+      for (final campo in campos) {
+        final etiqueta = campo.replaceAllMapped(RegExp(r'[A-Z]'), (m) => ' ${m.group(0)!}').toLowerCase();
+        final patron = RegExp('\\b(?:${RegExp.escape(campo)}|${RegExp.escape(etiqueta)})\\s*[:=]?\\s+(.+)\$', caseSensitive: false);
+        final match = patron.firstMatch(segmento);
+        if (match != null) {
+          final limpioVal = match.group(1)!.trim();
+          if (limpioVal.isNotEmpty) valores[campo] = limpioVal;
+        }
+      }
+    }
+    if (valores.isNotEmpty) return valores;
+
+    // 2. Coincidencia fluida sin comas después del nombre de la entidad
+    final entMatch = RegExp('\\b${RegExp.escape(entidad)}s?\\b', caseSensitive: false).firstMatch(transcripcion);
+    final cola = entMatch != null ? transcripcion.substring(entMatch.end).trim() : transcripcion.trim();
+    if (cola.isEmpty) return valores;
+
+    final etiquetas = <String, String>{};
+    for (final c in campos) {
+      final etq = c.replaceAllMapped(RegExp(r'[A-Z]'), (m) => ' ${m.group(0)!}').toLowerCase();
+      etiquetas[c.toLowerCase()] = c;
+      etiquetas[etq] = c;
+    }
+    final clavesOrdenadas = etiquetas.keys.toList()..sort((a, b) => b.length.compareTo(a.length));
+    final patronClaves = RegExp(
+      '\\b(${clavesOrdenadas.map(RegExp.escape).join('|')})\\b\\s*[:=]?',
+      caseSensitive: false,
+    );
+    final coincidencias = patronClaves.allMatches(cola).toList();
+    if (coincidencias.isEmpty) return valores;
+
+    // Texto previo al primer campo explícito (ej. «refrigerador» en «crear producto refrigerador precio 4500»)
+    final prefijo = cola.substring(0, coincidencias.first.start).trim().replaceFirst(RegExp(r'^(?:con|de|llamad[oa])\s+', caseSensitive: false), '').trim();
+    if (prefijo.isNotEmpty) {
+      final campoPrincipal = campos.firstWhere(
+        (c) => ['nombre', 'titulo', 'descripcion'].contains(c.toLowerCase()),
+        orElse: () => campos.first,
+      );
+      valores[campoPrincipal] = prefijo;
+    }
+
+    for (var i = 0; i < coincidencias.length; i++) {
+      final actual = coincidencias[i];
+      final clave = (actual.group(1) ?? '').toLowerCase();
+      final campoReal = etiquetas[clave];
+      if (campoReal == null) continue;
+      final inicioVal = actual.end;
+      final finVal = (i + 1 < coincidencias.length) ? coincidencias[i + 1].start : cola.length;
+      final rawVal = cola
+          .substring(inicioVal, finVal)
+          .trim()
+          .replaceFirst(RegExp(r'^(?:es|de|con)\s+', caseSensitive: false), '')
+          .replaceFirst(RegExp(r'\s+(?:y|con)$', caseSensitive: false), '')
+          .trim();
+      if (rawVal.isNotEmpty) {
+        valores[campoReal] = rawVal;
+      }
+    }
+    return valores;
   }
 }

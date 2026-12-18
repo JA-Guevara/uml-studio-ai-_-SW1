@@ -1,11 +1,93 @@
 package {{ plan.opciones.paquete_java }};
 
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class Application {
     public static void main(String[] args) {
+        aplicarUrlsDeEntorno();
         SpringApplication.run(Application.class, args);
+    }
+
+    /**
+     * Traduce URLs directas estándar (DATABASE_URL=postgresql://... y REDIS_URL=redis://...)
+     * a propiedades nativas de Spring Boot antes de iniciar el contexto.
+     */
+    static void aplicarUrlsDeEntorno() {
+        String dbUrl = System.getenv("DATABASE_URL");
+        String jdbcExplicita = System.getenv("SPRING_DATASOURCE_URL");
+        if (dbUrl != null && !dbUrl.isBlank() && (jdbcExplicita == null || jdbcExplicita.isBlank())) {
+            configurarDatabaseUrl(dbUrl.trim());
+        }
+        String redisUrl = System.getenv("REDIS_URL");
+        String redisHost = System.getenv("REDIS_HOST");
+        if (redisUrl != null && !redisUrl.isBlank() && (redisHost == null || redisHost.isBlank())) {
+            configurarRedisUrl(redisUrl.trim());
+        }
+    }
+
+    private static void configurarDatabaseUrl(String rawUrl) {
+        if (rawUrl.startsWith("jdbc:")) {
+            System.setProperty("spring.datasource.url", rawUrl);
+            return;
+        }
+        String normalizada = rawUrl.startsWith("postgres://")
+            ? "postgresql://" + rawUrl.substring("postgres://".length())
+            : rawUrl;
+        if (!normalizada.startsWith("postgresql://")) {
+            return;
+        }
+        URI uri = URI.create(normalizada);
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            return;
+        }
+        int puerto = uri.getPort() > 0 ? uri.getPort() : 5432;
+        String ruta = uri.getPath() != null ? uri.getPath() : "/";
+        String query = (uri.getRawQuery() != null && !uri.getRawQuery().isBlank()) ? "?" + uri.getRawQuery() : "";
+        System.setProperty("spring.datasource.url", "jdbc:postgresql://" + host + ":" + puerto + ruta + query);
+
+        String userInfo = uri.getRawUserInfo();
+        if (userInfo != null && !userInfo.isBlank()) {
+            int sep = userInfo.indexOf(':');
+            String usuario = sep >= 0 ? userInfo.substring(0, sep) : userInfo;
+            String clave = sep >= 0 ? userInfo.substring(sep + 1) : "";
+            if (!usuario.isBlank()) {
+                System.setProperty("spring.datasource.username", URLDecoder.decode(usuario, StandardCharsets.UTF_8));
+            }
+            System.setProperty("spring.datasource.password", URLDecoder.decode(clave, StandardCharsets.UTF_8));
+        }
+        String initMode = System.getenv("SPRING_SQL_INIT_MODE");
+        if (initMode == null || initMode.isBlank()) {
+            System.setProperty("spring.sql.init.mode", "never");
+        }
+    }
+
+    private static void configurarRedisUrl(String rawUrl) {
+        if (!rawUrl.startsWith("redis://") && !rawUrl.startsWith("rediss://")) {
+            return;
+        }
+        URI uri = URI.create(rawUrl);
+        if (uri.getHost() != null && !uri.getHost().isBlank()) {
+            System.setProperty("spring.data.redis.host", uri.getHost());
+        }
+        if (uri.getPort() > 0) {
+            System.setProperty("spring.data.redis.port", String.valueOf(uri.getPort()));
+        }
+        String userInfo = uri.getRawUserInfo();
+        if (userInfo != null && !userInfo.isBlank()) {
+            int sep = userInfo.indexOf(':');
+            String clave = sep >= 0 ? userInfo.substring(sep + 1) : userInfo;
+            if (!clave.isBlank()) {
+                System.setProperty("spring.data.redis.password", URLDecoder.decode(clave, StandardCharsets.UTF_8));
+            }
+        }
+        if (rawUrl.startsWith("rediss://")) {
+            System.setProperty("spring.data.redis.ssl.enabled", "true");
+        }
     }
 }

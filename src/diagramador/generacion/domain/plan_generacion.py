@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import unicodedata
 
 from diagramador.generacion.domain.contratos import (
     AtributoPlan,
@@ -37,6 +39,47 @@ from diagramador.generacion.domain.tema_flutter import (
 )
 
 
+_RESERVADAS_DART = frozenset({
+    "abstract", "as", "assert", "async", "await", "base", "break", "case", "catch", "class",
+    "const", "continue", "covariant", "default", "deferred", "do", "dynamic", "else", "enum",
+    "export", "extends", "extension", "external", "factory", "false", "final", "finally", "for",
+    "function", "get", "hide", "if", "implements", "import", "in", "interface", "is", "late",
+    "library", "mixin", "new", "null", "on", "operator", "part", "required", "rethrow", "return",
+    "sealed", "set", "show", "static", "super", "switch", "sync", "this", "throw", "true", "try",
+    "typedef", "var", "void", "when", "while", "with", "yield", "flutter", "test", "dart",
+})
+
+
+def opciones_desde_titulo(titulo: str, slug: str) -> OpcionesGeneracion:
+    """Deriva artefacto Maven, paquete Java y paquete Flutter válidos desde el título del diagrama."""
+    fuente = (titulo or "").strip() or (slug or "").strip()
+    sin_acentos = "".join(
+        ch for ch in unicodedata.normalize("NFKD", fuente) if not unicodedata.combining(ch)
+    ).lower()
+    artefacto = re.sub(r"[^a-z0-9]+", "-", sin_acentos).strip("-")[:40].strip("-")
+    if not artefacto or not artefacto[0].isalpha():
+        artefacto = f"app-{artefacto}" if artefacto else "backend-uml"
+
+    paquete_snake = re.sub(r"[^a-z0-9]+", "_", sin_acentos).strip("_")[:40].strip("_")
+    if not paquete_snake or not paquete_snake[0].isalpha():
+        paquete_snake = f"app_{paquete_snake}" if paquete_snake else "app_uml_generada"
+    if len(paquete_snake) < 3 or paquete_snake in _RESERVADAS_DART or es_palabra_reservada_java(paquete_snake):
+        paquete_snake = f"app_{paquete_snake}"
+
+    subpaquete_java = paquete_snake
+    if es_palabra_reservada_java(subpaquete_java):
+        subpaquete_java = f"app_{subpaquete_java}"
+
+    return OpcionesGeneracion(
+        paquete_java=f"com.diagramador.{subpaquete_java}",
+        nombre_artefacto=artefacto,
+        nombre_paquete_flutter=paquete_snake,
+    )
+
+
+_opciones_desde_titulo = opciones_desde_titulo
+
+
 def construir_plan_generacion(
     modelo: dict,
     *,
@@ -45,7 +88,7 @@ def construir_plan_generacion(
     opciones: OpcionesGeneracion | None = None,
     tema_raw: dict | None = None,
 ) -> PlanGeneracion:
-    opts = opciones or OpcionesGeneracion()
+    opts = opciones or _opciones_desde_titulo(titulo, slug)
     tema: TemaFlutterV2 = normalizar_tema_flutter(tema_raw, titulo_diagrama=titulo)
     wcag = auditar_accesibilidad_tema(tema)
 
@@ -225,21 +268,24 @@ def construir_plan_generacion(
                     )
                 )
             camel = a_identificador_java(raw_atr, pascal=False)
-            if camel in nombres_usados:
+            if camel.lower() in {"syncid", "updatedat", "deleted"}:
+                camel = f"{camel}Campo"
+            if camel.lower() in nombres_usados:
                 continue
-            nombres_usados.add(camel)
+            nombres_usados.add(camel.lower())
             tipo_j, es_en = tipo_java_para(atr.get("tipo") or "String", nombres_enums, camel)
             tipo_d, tipo_sql, def_dart = tipo_dart_y_sqlite(tipo_j, es_en)
-            es_pk = bool(atr.get("es_clave_primaria")) or (camel == "id" and not tiene_pk and not sup_id)
-            if sup_id and es_pk:
+            es_candidato_pk = bool(atr.get("es_clave_primaria")) or camel.lower() == "id"
+            if sup_id and es_candidato_pk:
                 # Las subclases heredan @Id de la superclase en InheritanceType.JOINED
                 continue
+            es_pk = es_candidato_pk and not tiene_pk
             if es_pk:
                 tiene_pk = True
                 tipo_pk = tipo_j if tipo_j in {"UUID", "String", "Integer", "Long"} else "Long"
                 nombre_pk = camel
                 tipo_j = tipo_pk
-            es_nulo = bool(atr.get("es_nulo"))
+            es_nulo = False if bool(atr.get("requerido")) else bool(atr.get("es_nulo"))
             val_sql, val_json = valor_ejemplo_para(camel, tipo_j, es_en, mapa_enum_valores)
             atributos_plan.append(
                 AtributoPlan(
@@ -470,26 +516,29 @@ def construir_plan_generacion(
 
         # Recolectar atributos de ancestros + propios para el DTO de clases concretas
         dto_campos: list[AtributoPlan] = []
-        vistos_dto: set[str] = set()
+        vistos_dto_low: set[str] = {nombre_pk.lower()}
         for anc_id in _cadena_ancestros(cid):
             for atr in atributos_propios_por_id.get(anc_id, []):
-                if not atr.es_clave_primaria and atr.nombre_camel not in vistos_dto:
-                    vistos_dto.add(atr.nombre_camel)
+                if not atr.es_clave_primaria and atr.nombre_camel.lower() not in vistos_dto_low:
+                    vistos_dto_low.add(atr.nombre_camel.lower())
                     dto_campos.append(atr)
         propios_no_pk = [a for a in atributos_plan if not a.es_clave_primaria]
         for atr in propios_no_pk:
-            if atr.nombre_camel not in vistos_dto:
-                vistos_dto.add(atr.nombre_camel)
+            if atr.nombre_camel.lower() not in vistos_dto_low:
+                vistos_dto_low.add(atr.nombre_camel.lower())
                 dto_campos.append(atr)
 
-        # Deduplicar relaciones por campo_java (y evitar colisiones con atributos)
-        nombres_atr = {a.nombre_camel for a in atributos_plan} | vistos_dto
+        # Deduplicar relaciones por campo_java (y evitar colisiones con atributos y FKs en DTO)
+        nombres_atr_low = {a.nombre_camel.lower() for a in atributos_plan} | vistos_dto_low
         rels_unicas: list[RelacionJPAPlan] = []
-        campos_rel: set[str] = set()
+        campos_rel_low: set[str] = set()
         for rel in relaciones_por_clase.get(cid, []):
-            if rel.campo_java not in campos_rel and rel.campo_java not in nombres_atr:
-                campos_rel.add(rel.campo_java)
-                rels_unicas.append(rel)
+            clave_rel = rel.campo_java.lower()
+            fk_dto_low = f"{clave_rel}id" if rel.cardinalidad in {"ManyToOne", "OneToOne"} else f"{clave_rel}ids"
+            if clave_rel in campos_rel_low or clave_rel in nombres_atr_low or fk_dto_low in nombres_atr_low:
+                continue
+            campos_rel_low.add(clave_rel)
+            rels_unicas.append(rel)
 
         # Repositorios FK y ManyToMany únicos para inyectar en Service (sin duplicados ni autoreferencia)
         repos_fk: list[str] = []

@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Arranque en 1 paso para Linux / macOS · {{ plan.titulo }}
+set -e
+
+if [ -f ".env" ]; then
+  set -a
+  . ./.env
+  set +a
+  echo "Variables cargadas desde .env"
+else
+  echo "Sin archivo .env: arrancando en modo rápido con H2 en memoria y datos de ejemplo."
+fi
+
+PUERTO="${PORT:-{{ plan.opciones.puerto_servidor }}}"
+echo "Iniciando {{ plan.titulo }} en http://localhost:${PUERTO}/swagger-ui.html ..."
+exec mvn spring-boot:run

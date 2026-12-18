@@ -104,9 +104,50 @@ void main() {
     }
   });
 
-  test('Interpreta comandos de voz offline en español', () {
+  test('Interpreta comandos de voz offline en español (con y sin comas)', () {
     final voz = VoiceCommandService();
     final syncCmd = voz.interpretar('sincronizar datos ahora');
     expect(syncCmd.accion, 'sincronizar');
+{% if plan.comandos_voz_es %}
+    final primero = VoiceCommandService.gramaticaEntidades.first;
+    final ent = primero['entidad'] as String;
+    final campos = List<String>.from(primero['campos'] as List);
+    if (campos.length >= 2) {
+      final cmdFluido = voz.interpretar('crear ${ent.toLowerCase()} ejemplo ${campos[1]} 4500');
+      expect(cmdFluido.accion, 'crear');
+      expect(cmdFluido.entidad, ent);
+      expect(cmdFluido.valores[campos[1]], '4500');
+    }
+{% endif %}
+  });
+
+  test('Asistente IA opcional en Spring Boot devuelve propuesta o cae silenciosamente si Ollama está apagado', () async {
+    final store = MemoryOfflineStore();
+    final syncOk = SyncApiService(
+      store: store,
+      client: MockClient((request) async {
+        expect(request.url.path, endsWith('/api/asistente/interpretar'));
+        return http.Response(jsonEncode({
+          'ok': true,
+          'disponible': true,
+          'motor': 'ollama:qwen2.5-coder:3b',
+          'accion': 'crear',
+          'entidad': 'Cliente',
+          'valores': {'nombre': 'Ana Morales'},
+          'mensaje': 'Propuesta lista (IA local)',
+        }), 200);
+      }),
+    );
+    final prop = await syncOk.interpretarConAsistente('anotame a Ana Morales');
+    expect(prop, isNotNull);
+    expect(prop!['accion'], 'crear');
+
+    final syncApagado = SyncApiService(
+      store: store,
+      client: MockClient((request) async {
+        return http.Response(jsonEncode({'ok': false, 'disponible': false, 'accion': 'desconocido'}), 200);
+      }),
+    );
+    expect(await syncApagado.interpretarConAsistente('hola'), isNull);
   });
 }

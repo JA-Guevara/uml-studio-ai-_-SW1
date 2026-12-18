@@ -2,19 +2,32 @@
 
 Generada automáticamente desde **Diagramador UML 2.5** y coordinada 1:1 con el backend Spring Boot (hash `{{ plan.canonical_hash }}`).
 
-## Cómo ejecutar
+## Cómo ejecutar (en 1 paso en Windows)
+
+1. Copia `.env.example` a `.env` y ajusta `API_BASE_URL` apuntando a tu backend Spring Boot:
+   - Celular físico por **cable USB** (sin Wi-Fi): `API_BASE_URL=http://127.0.0.1:{{ plan.opciones.puerto_servidor }}/api` (`ejecutar.ps1` activa `adb reverse` automáticamente).
+   - **Emulador Android**: `API_BASE_URL=http://10.0.2.2:{{ plan.opciones.puerto_servidor }}/api`.
+   - **Misma red Wi-Fi**: `API_BASE_URL=http://<IP-de-tu-PC>:{{ plan.opciones.puerto_servidor }}/api`.
+2. Ejecuta:
+   ```powershell
+   .\ejecutar.ps1            # Inicia la app conectada al backend
+   .\ejecutar.ps1 -BuildApk  # Genera APK release de entrega
+   .\ejecutar.ps1 -Offline   # Modo sin internet (caché local)
+   ```
+
+O de forma manual (cualquier sistema operativo):
 
 ```bash
 flutter create --platforms=android --project-name {{ plan.opciones.nombre_paquete_flutter }} .
 flutter pub get
 flutter test
-flutter run
+flutter run --dart-define=API_BASE_URL={{ plan.tema.url_api_base }}
 ```
 
 Para generar APK de entrega:
 
 ```bash
-flutter build apk --release
+flutter build apk --release --dart-define=API_BASE_URL=https://tu-backend/api
 ```
 
 ## Funcionalidades incluidas

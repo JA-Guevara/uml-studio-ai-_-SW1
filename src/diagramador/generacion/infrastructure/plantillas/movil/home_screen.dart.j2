@@ -10,6 +10,7 @@ class EntityMeta {
   final Map<String, String> tipos;
   final List<String> requeridos;
   final List<String> accionesNegocio;
+  final Map<String, String> relacionesFk;
 
   const EntityMeta({
     required this.nombre,
@@ -18,6 +19,7 @@ class EntityMeta {
     required this.accionesNegocio,
     this.tipos = const {},
     this.requeridos = const [],
+    this.relacionesFk = const {},
   });
 }
 
@@ -58,6 +60,13 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       requeridos: [{% for a in entidad.campos_requeridos_dto %}{% if not a.es_nulo %}'{{ a.nombre_camel }}',{% endif %}{% endfor %}],
       accionesNegocio: [{% for m in entidad.metodos %}{% if m.descripcion_funcional %}'{{ m.nombre }}',{% endif %}{% endfor %}],
+      relacionesFk: {
+{% for r in entidad.relaciones %}
+{% if r.cardinalidad in ['ManyToOne','OneToOne'] %}
+        '{{ r.campo_java }}Id': '{{ r.clase_destino }}',
+{% endif %}
+{% endfor %}
+      },
     ),
 {% endfor %}
   ];
@@ -176,7 +185,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _procesarComandoVoz(String texto) async {
-    final res = _voz.interpretar(texto);
+    // 1. Primero corre siempre el intérprete determinista 100 % offline del dispositivo (0 ms).
+    var res = _voz.interpretar(texto);
+
+    // 2. Solo si la frase es ambigua o no se lograron extraer campos, consulta opcionalmente
+    //    a Spring Boot (`POST /api/asistente/interpretar` -> Ollama local en la PC).
+    final requiereAsistente = res.accion == 'desconocido' ||
+        ((res.accion == 'crear' || res.accion == 'actualizar') && res.valores.isEmpty);
+    if (requiereAsistente && widget.habilitarAutoSync) {
+      final ia = await widget.syncService.interpretarConAsistente(texto);
+      if (!mounted) return;
+      if (ia != null) {
+        final valoresRaw = ia['valores'];
+        final valoresIa = <String, String>{};
+        if (valoresRaw is Map) {
+          for (final entry in valoresRaw.entries) {
+            final v = entry.value?.toString().trim() ?? '';
+            if (v.isNotEmpty) valoresIa[entry.key.toString()] = v;
+          }
+        }
+        res = VoiceIntentResult(
+          accion: (ia['accion'] ?? 'desconocido').toString(),
+          entidad: ia['entidad']?.toString(),
+          valor: texto.trim(),
+          valores: valoresIa,
+          mensaje: (ia['mensaje'] ?? 'Propuesta interpretada por IA local. Confirma antes de guardar.').toString(),
+        );
+      }
+    }
+
     if (res.accion == 'sincronizar') {
       await _sincronizar();
     } else if (res.entidad != null) {
@@ -290,9 +327,53 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted && widget.habilitarAutoSync) await _sincronizar();
   }
 
+  String _etiquetaRegistroPadre(String entidadDestino, Map<String, dynamic> reg) {
+    const tecnicos = {'id', 'syncId', 'updatedAt', 'deleted'};
+    String? texto;
+    for (final entry in reg.entries) {
+      final k = entry.key;
+      if (tecnicos.contains(k) || k.endsWith('Id') || k.endsWith('Ids')) continue;
+      final v = entry.value?.toString().trim() ?? '';
+      if (v.isNotEmpty) {
+        texto = v;
+        break;
+      }
+    }
+    final idStr = (reg['id'] ?? '').toString().trim();
+    final sufijo = idStr.length > 6 ? idStr.substring(idStr.length - 6) : idStr;
+    return texto != null ? '$texto ($sufijo)' : '$entidadDestino ($sufijo)';
+  }
+
+  Future<Map<String, List<MapEntry<String, String>>>> _cargarOpcionesFk(EntityMeta meta) async {
+    final resultado = <String, List<MapEntry<String, String>>>{};
+    for (final rel in meta.relacionesFk.entries) {
+      final destino = rel.value;
+      var lista = await widget.store.listar(destino);
+      if (lista.isEmpty && widget.habilitarAutoSync) {
+        final idxDestino = entidades.indexWhere((e) => e.nombre == destino);
+        if (idxDestino >= 0) {
+          await widget.syncService.refrescarEntidad(entidades[idxDestino].nombre, entidades[idxDestino].rutaApi);
+          lista = await widget.store.listar(destino);
+        }
+      }
+      final vistas = <String>{};
+      final opciones = <MapEntry<String, String>>[];
+      for (final reg in lista) {
+        final idStr = (reg['id'] ?? '').toString().trim();
+        if (idStr.isNotEmpty && vistas.add(idStr)) {
+          opciones.add(MapEntry(idStr, _etiquetaRegistroPadre(destino, reg)));
+        }
+      }
+      resultado[rel.key] = opciones;
+    }
+    return resultado;
+  }
+
   Future<void> _abrirFormulario({Map<String, dynamic>? existente, Map<String, String> prefill = const {}}) async {
     final meta = _entidadActual;
     final esEdicion = existente != null;
+    final opcionesFk = await _cargarOpcionesFk(meta);
+    if (!mounted) return;
     final controladores = {
       for (final c in meta.campos)
           c: TextEditingController(text: prefill[c] ?? (!esEdicion ? '' : existente[c] is List
@@ -306,26 +387,59 @@ class _HomeScreenState extends State<HomeScreen> {
         content: SingleChildScrollView(
           child: Form(key: formulario, child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: meta.campos
-                .map((c) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: TextFormField(
-                        controller: controladores[c],
-                        decoration: InputDecoration(labelText: c, helperText: meta.tipos[c]),
-                        validator: (texto) {
-                          if (meta.requeridos.contains(c) && (texto ?? '').trim().isEmpty) {
-                            return 'Campo obligatorio';
-                          }
-                          try {
-                            _convertirCampo(meta.tipos[c] ?? 'String', texto ?? '');
-                            return null;
-                          } on FormatException catch (e) {
-                            return e.message;
-                          }
-                        },
-                      ),
-                    ))
-                .toList(),
+            children: meta.campos.map((c) {
+              final destinoFk = meta.relacionesFk[c];
+              final opts = opcionesFk[c] ?? const <MapEntry<String, String>>[];
+              if (destinoFk != null && opts.isNotEmpty) {
+                final actual = controladores[c]!.text.trim();
+                final inicial = actual.isNotEmpty && opts.any((o) => o.key == actual) ? actual : '';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: inicial,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: '$destinoFk ($c)',
+                      helperText: 'Relación con $destinoFk',
+                    ),
+                    items: [
+                      const DropdownMenuItem<String>(value: '', child: Text('— Sin asignar —')),
+                      ...opts.map((o) => DropdownMenuItem<String>(value: o.key, child: Text(o.value, overflow: TextOverflow.ellipsis))),
+                    ],
+                    onChanged: (v) => controladores[c]!.text = v ?? '',
+                    validator: (v) {
+                      if (meta.requeridos.contains(c) && (v ?? '').trim().isEmpty) {
+                        return 'Selecciona un $destinoFk';
+                      }
+                      return null;
+                    },
+                  ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TextFormField(
+                  controller: controladores[c],
+                  decoration: InputDecoration(
+                    labelText: destinoFk != null ? '$destinoFk ($c)' : c,
+                    helperText: destinoFk != null
+                        ? '${meta.tipos[c]} · Sin $destinoFk sincronizados (crea primero o pega ID)'
+                        : meta.tipos[c],
+                  ),
+                  validator: (texto) {
+                    if (meta.requeridos.contains(c) && (texto ?? '').trim().isEmpty) {
+                      return 'Campo obligatorio';
+                    }
+                    try {
+                      _convertirCampo(meta.tipos[c] ?? 'String', texto ?? '');
+                      return null;
+                    } on FormatException catch (e) {
+                      return e.message;
+                    }
+                  },
+                ),
+              );
+            }).toList(),
           )),
         ),
         actions: [

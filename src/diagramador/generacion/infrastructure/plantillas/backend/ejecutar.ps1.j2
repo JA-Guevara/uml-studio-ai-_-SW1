@@ -1,0 +1,65 @@
+# Arranque en 1 paso para Windows PowerShell · {{ plan.titulo }}
+# Funciona con solo Java 17+: si Maven no esta en el PATH, lo descarga en .tools/.
+# Uso normal:     .\ejecutar.ps1
+# Sin internet:   .\ejecutar.ps1 -Offline   (tras haber ejecutado una vez con red)
+param(
+    [switch]$Offline
+)
+$ErrorActionPreference = "Stop"
+
+# 1. Verificar Java 17+
+if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
+    Write-Host "ERROR: Java 17 o superior no esta instalado o no esta en el PATH." -ForegroundColor Red
+    exit 1
+}
+
+# 2. Cargar variables desde .env si existe (DATABASE_URL / REDIS_URL)
+if (Test-Path ".env") {
+    Get-Content ".env" -Encoding UTF8 | ForEach-Object {
+        $linea = $_.Trim()
+        if (-not $linea -or $linea.StartsWith("#") -or -not $linea.Contains("=")) { return }
+        $partes = $linea -split "=", 2
+        $clave = $partes[0].Trim()
+        $valor = $partes[1].Trim().Trim('"').Trim("'")
+        [System.Environment]::SetEnvironmentVariable($clave, $valor, "Process")
+    }
+    if ($env:DATABASE_URL -or $env:SPRING_DATASOURCE_URL) {
+        Write-Host "Variables cargadas desde .env (conectando a PostgreSQL configurado)" -ForegroundColor Green
+    } else {
+        Write-Host "Variables cargadas desde .env (sin DATABASE_URL: modo rapido H2 en memoria)" -ForegroundColor Cyan
+    }
+} else {
+    Write-Host "Sin archivo .env: arrancando en modo rapido con H2 en memoria y datos de ejemplo." -ForegroundColor Cyan
+    Write-Host "Para usar PostgreSQL, copia .env.example a .env y define DATABASE_URL." -ForegroundColor DarkGray
+}
+
+# 3. Resolver ejecutable Maven (PATH o descarga portable automatica en .tools/)
+$mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
+if ($mvnCmd) {
+    $mvnExe = $mvnCmd.Source
+} else {
+    $mvnVer = "3.9.9"
+    $mvnDir = Join-Path $PSScriptRoot ".tools\apache-maven-$mvnVer"
+    $mvnExe = Join-Path $mvnDir "bin\mvn.cmd"
+    if (-not (Test-Path $mvnExe)) {
+        if ($Offline) {
+            Write-Host "ERROR: Maven portable no esta descargado en .tools/. Ejecuta una vez con internet primero." -ForegroundColor Red
+            exit 1
+        }
+        Write-Host "Maven no esta instalado en el sistema. Descargando Maven $mvnVer portable en .tools/..." -ForegroundColor Yellow
+        New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot ".tools") | Out-Null
+        $zipPath = Join-Path $PSScriptRoot ".tools\maven.zip"
+        $url = "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$mvnVer/apache-maven-$mvnVer-bin.zip"
+        Invoke-WebRequest -Uri $url -OutFile $zipPath
+        Expand-Archive -Path $zipPath -DestinationPath (Join-Path $PSScriptRoot ".tools") -Force
+        Remove-Item -Force $zipPath
+    }
+}
+
+$puerto = if ($env:PORT) { $env:PORT } else { "{{ plan.opciones.puerto_servidor }}" }
+Write-Host "Iniciando {{ plan.titulo }} en http://localhost:$puerto/swagger-ui.html ..." -ForegroundColor Green
+if ($Offline) {
+    & $mvnExe -o spring-boot:run
+} else {
+    & $mvnExe spring-boot:run
+}

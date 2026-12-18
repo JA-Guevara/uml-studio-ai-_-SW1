@@ -193,6 +193,13 @@ def renderizar_backend_springboot(plan: PlanGeneracion, prefijo: str = "") -> li
             categoria="backend",
         ),
         ArchivoGenerado(
+            ruta=r(f"{base_java}/controller/AsistenteController.java"),
+            contenido=env.get_template("AsistenteController.java.j2").render(
+                plan=plan, entidades_concretas=entidades_concretas
+            ),
+            categoria="backend",
+        ),
+        ArchivoGenerado(
             ruta=r(f"{base_java}/exception/GlobalExceptionHandler.java"),
             contenido=env.get_template("GlobalExceptionHandler.java.j2").render(plan=plan),
             categoria="backend",
@@ -212,6 +219,21 @@ def renderizar_backend_springboot(plan: PlanGeneracion, prefijo: str = "") -> li
         ArchivoGenerado(
             ruta=r("docker-compose.yml"),
             contenido=env.get_template("docker-compose.yml.j2").render(plan=plan),
+            categoria="backend",
+        ),
+        ArchivoGenerado(
+            ruta=r(".env.example"),
+            contenido=env.get_template(".env.example.j2").render(plan=plan),
+            categoria="backend",
+        ),
+        ArchivoGenerado(
+            ruta=r("ejecutar.ps1"),
+            contenido=env.get_template("ejecutar.ps1.j2").render(plan=plan),
+            categoria="backend",
+        ),
+        ArchivoGenerado(
+            ruta=r("ejecutar.sh"),
+            contenido=env.get_template("ejecutar.sh.j2").render(plan=plan),
             categoria="backend",
         ),
         ArchivoGenerado(
@@ -364,6 +386,16 @@ def renderizar_movil_flutter(plan: PlanGeneracion, prefijo: str = "") -> list[Ar
         ArchivoGenerado(
             ruta=r("test/widget_test.dart"),
             contenido=env.get_template("widget_test.dart.j2").render(plan=plan),
+            categoria="movil",
+        ),
+        ArchivoGenerado(
+            ruta=r(".env.example"),
+            contenido=env.get_template(".env.example.j2").render(plan=plan),
+            categoria="movil",
+        ),
+        ArchivoGenerado(
+            ruta=r("ejecutar.ps1"),
+            contenido=env.get_template("ejecutar.ps1.j2").render(plan=plan),
             categoria="movil",
         ),
         ArchivoGenerado(

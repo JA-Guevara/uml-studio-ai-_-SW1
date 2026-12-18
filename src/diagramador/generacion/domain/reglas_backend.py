@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 MAPA_JAVA = {
     "string": "String",
@@ -50,24 +51,44 @@ PALABRAS_RESERVADAS_JAVA = frozenset({
 })
 
 
+def _sin_acentos(texto: str) -> str:
+    return "".join(
+        ch for ch in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(ch)
+    )
+
+
+def _segmento_pascal(parte: str) -> str:
+    if len(parte) > 1 and parte.isupper():
+        return parte.capitalize()
+    return parte[0].upper() + parte[1:]
+
+
+def _segmento_camel_inicial(parte: str) -> str:
+    if parte.isupper():
+        return parte.lower()
+    m = re.match(r"^([A-Z]{2,})(?=[A-Z][a-z]|$)", parte)
+    if m:
+        prefijo = m.group(1).lower()
+        return prefijo + parte[len(prefijo):]
+    return parte[0].lower() + parte[1:]
+
+
 def es_palabra_reservada_java(nombre: str) -> bool:
-    limpio = re.sub(r"[^A-Za-z0-9_]", "", (nombre or "").strip()).lower()
+    limpio = re.sub(r"[^A-Za-z0-9_]", "", _sin_acentos(nombre).strip()).lower()
     return limpio in PALABRAS_RESERVADAS_JAVA
 
 
 def a_identificador_java(nombre: str, pascal: bool = True) -> str:
-    limpio = re.sub(r"[^A-Za-z0-9_ ]", "", (nombre or "").strip())
+    limpio = re.sub(r"[^A-Za-z0-9_ ]", "", _sin_acentos(nombre).strip())
     if not limpio:
         return "Entidad" if pascal else "campo"
     partes = [p for p in re.split(r"[\s_]+", limpio) if p]
     if not partes:
         return "Entidad" if pascal else "campo"
     if pascal:
-        res = "".join(p[0].upper() + p[1:] for p in partes)
+        res = "".join(_segmento_pascal(p) for p in partes)
     else:
-        res = partes[0][0].lower() + partes[0][1:] + "".join(
-            p[0].upper() + p[1:] for p in partes[1:]
-        )
+        res = _segmento_camel_inicial(partes[0]) + "".join(_segmento_pascal(p) for p in partes[1:])
     if res[0].isdigit():
         res = ("E" if pascal else "c") + res
     if res.lower() in PALABRAS_RESERVADAS_JAVA:
@@ -76,7 +97,8 @@ def a_identificador_java(nombre: str, pascal: bool = True) -> str:
 
 
 def a_snake_case(nombre: str) -> str:
-    s1 = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", (nombre or "tabla").strip())
+    base = _sin_acentos(nombre or "tabla").strip()
+    s1 = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", base)
     s2 = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s1)
     limpio = re.sub(r"[^a-zA-Z0-9_]+", "_", s2).strip("_").lower()
     return limpio or "entidad"

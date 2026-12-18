@@ -10,7 +10,10 @@ from diagramador.generacion.domain.errores import (
     ModeloInvalidoParaGenerar,
     PermisoGeneracionDenegado,
 )
-from diagramador.generacion.domain.plan_generacion import construir_plan_generacion
+from diagramador.generacion.domain.plan_generacion import (
+    construir_plan_generacion,
+    opciones_desde_titulo,
+)
 from diagramador.generacion.domain.tema_flutter import PRESETS_TEMA_FLUTTER
 from diagramador.generacion.infrastructure.empaquetador_zip import empaquetar_zip
 from diagramador.generacion.infrastructure.models import ArtefactoGenerado
@@ -20,18 +23,24 @@ from diagramador.generacion.infrastructure.renderizador import (
 )
 
 
-def _construir_opciones(slug: str, params: dict | None = None) -> OpcionesGeneracion:
+def _construir_opciones(titulo: str, slug: str, params: dict | None = None) -> OpcionesGeneracion:
+    base = opciones_desde_titulo(titulo, slug)
     p = params or {}
-    slug_limpio = re.sub(r"[^a-z0-9_]", "_", (slug or "app").lower()).strip("_") or "app"
-    if slug_limpio[0].isdigit():
-        slug_limpio = f"app_{slug_limpio}"
-    paquete_java = (p.get("paquete_java") or f"com.diagramador.{slug_limpio.replace('_', '')[:20]}").strip()
-    artefacto = (p.get("nombre_artefacto") or f"{slug[:32]}-backend").strip()
-    paquete_flutter = re.sub(r"[^a-z0-9_]", "_", (p.get("nombre_paquete_flutter") or f"app_{slug_limpio[:24]}").lower())
+    paquete_java = (p.get("paquete_java") or base.paquete_java).strip()
+    artefacto = re.sub(r"[^a-z0-9-]+", "-", (p.get("nombre_artefacto") or base.nombre_artefacto).strip().lower()).strip("-") or base.nombre_artefacto
+    paquete_flutter_raw = re.sub(
+        r"[^a-z0-9_]", "_", (p.get("nombre_paquete_flutter") or base.nombre_paquete_flutter).strip().lower()
+    ).strip("_")
+    if not paquete_flutter_raw or not paquete_flutter_raw[0].isalpha():
+        paquete_flutter = base.nombre_paquete_flutter
+    else:
+        paquete_flutter = paquete_flutter_raw
     try:
-        puerto = int(p.get("puerto_servidor") or 8080)
+        puerto = int(p.get("puerto_servidor") or base.puerto_servidor)
+        if not (1024 <= puerto <= 65535):
+            puerto = base.puerto_servidor
     except (TypeError, ValueError):
-        puerto = 8080
+        puerto = base.puerto_servidor
     return OpcionesGeneracion(
         paquete_java=paquete_java,
         nombre_artefacto=artefacto,
@@ -48,7 +57,7 @@ def preparar_plan_para_usuario(usuario, diagrama_id, params: dict | None = None)
         raise PermisoGeneracionDenegado("No tienes acceso a este diagrama.")
     modelo = diagramas_api.obtener_modelo(diagrama_id)
     tema = diagramas_api.obtener_tema_flutter(diagrama_id)
-    opts = _construir_opciones(resumen["slug"], params)
+    opts = _construir_opciones(resumen["titulo"], resumen["slug"], params)
     plan = construir_plan_generacion(
         modelo,
         titulo=resumen["titulo"],
@@ -89,7 +98,7 @@ def generar_zip_backend(usuario, diagrama_id, params: dict | None = None) -> tup
         total_archivos=len(archivos),
         tamano_bytes=len(contenido),
     )
-    return contenido, f"{resumen['slug']}-springboot.zip"
+    return contenido, f"{plan.opciones.nombre_artefacto}-springboot.zip"
 
 
 def generar_zip_fullstack(usuario, diagrama_id, params: dict | None = None) -> tuple[bytes, str]:
@@ -108,4 +117,4 @@ def generar_zip_fullstack(usuario, diagrama_id, params: dict | None = None) -> t
         total_archivos=len(archivos),
         tamano_bytes=len(contenido),
     )
-    return contenido, f"{resumen['slug']}-fullstack.zip"
+    return contenido, f"{plan.opciones.nombre_artefacto}-fullstack.zip"
