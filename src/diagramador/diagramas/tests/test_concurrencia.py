@@ -113,12 +113,10 @@ def test_crear_proyecto_desde_foto_xmi_e_ia(client, diagrama):
     creado_img = Diagrama.objects.get(titulo="Biblioteca Foto")
     assert {c["nombre"] for c in creado_img.lienzo["clases"]} == {"Libro", "Autor"}
 
-    # 2. Crear nuevo proyecto desde archivo XMI
-    from diagramador.intercambio_xmi import api as xmi_api
-
-    xmi_xml = xmi_api.exportar_modelo_xmi(diagrama.lienzo, titulo="Paquete Ventas")
-    archivo_xmi = SimpleUploadedFile("ventas.xmi", xmi_xml.encode("utf-8"), content_type="application/xml")
-    res_xmi = client.post(url_crear, {"origen": "xmi", "titulo": "", "archivo_xmi": archivo_xmi})
+    # 2. Crear nuevo proyecto desde archivo XMI (usando el endpoint público, respetando ADR-017)
+    xmi_bytes = client.get(reverse("intercambio_xmi:exportar", args=[diagrama.id])).content
+    archivo_xmi = SimpleUploadedFile("ventas.xmi", xmi_bytes, content_type="application/xml")
+    res_xmi = client.post(url_crear, {"origen": "xmi", "titulo": "Paquete Ventas", "archivo_xmi": archivo_xmi})
     assert res_xmi.status_code == 302
     creado_xmi = Diagrama.objects.get(titulo="Paquete Ventas")
     assert len(creado_xmi.lienzo["clases"]) == len(diagrama.lienzo["clases"])
@@ -179,3 +177,21 @@ def test_layout_jerarquico_sin_solapes_para_diagrama_extraido():
     assert coords["Casa"][1] < coords["Ventana"][1] < coords["Persiana"][1]
     assert coords["Puerta"][1] == coords["Ventana"][1] == coords["Calefactor"][1]
     assert len({(c.x, c.y) for c in organizado.clases}) == 5
+
+    # Con posiciones provenientes de una foto manuscrita conserva su mapa espacial sin solapes
+    mano = normalizar_modelo_dict({
+        "clases": [
+            {"id": "v", "nombre": "Venta", "x": 365, "y": 265},
+            {"id": "cu", "nombre": "Cuota", "x": 935, "y": 265},
+            {"id": "cl", "nombre": "Cliente", "x": 308, "y": 499},
+            {"id": "es", "nombre": "EstadoVenta", "x": 650, "y": 444},
+            {"id": "tr", "nombre": "Transaccion", "x": 969, "y": 444},
+            {"id": "ad", "nombre": "Adelanto", "x": 969, "y": 631},
+        ],
+        "relaciones": [],
+    })
+    mapa = organizar_posiciones_modelo(mano, preservar_posicion_relativa=True)
+    pm = {c.nombre: (c.x, c.y) for c in mapa.clases}
+    assert pm["Venta"][0] < pm["Cuota"][0]
+    assert pm["Venta"][1] < pm["Cliente"][1]
+    assert pm["Transaccion"][1] < pm["Adelanto"][1]

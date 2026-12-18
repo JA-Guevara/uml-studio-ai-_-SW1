@@ -32,6 +32,8 @@ document.addEventListener('alpine:init', () => {
     nuevoCorreo: '',
     nuevoRol: 'editor',
     errorInvitado: '',
+    sugerenciasUsuarios: [],
+    _timerBusquedaUsuario: null,
     generarQr: false,
     tipoEnlace: 'unirse_colaboracion',
     rolEnlace: 'editor',
@@ -99,11 +101,41 @@ document.addEventListener('alpine:init', () => {
       this.paso = 2;
     },
 
+    buscarUsuariosPlataforma() {
+      clearTimeout(this._timerBusquedaUsuario);
+      const q = (this.nuevoCorreo || '').trim();
+      this._timerBusquedaUsuario = setTimeout(async () => {
+        try {
+          const res = await fetch(`/autenticacion/usuarios/buscar/?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const ya = new Set(this.invitados.map((i) => i.correo.toLowerCase()));
+          this.sugerenciasUsuarios = (data.usuarios || []).filter((u) => !ya.has(String(u.correo || '').toLowerCase()));
+        } catch (_) {}
+      }, 160);
+    },
+
+    elegirUsuarioSugerido(u) {
+      if (!u || !u.correo) return;
+      const correo = String(u.correo).trim().toLowerCase();
+      if (!this.invitados.some((i) => i.correo === correo)) {
+        this.invitados.push({ correo, nombre: u.nombre || correo, rol: this.nuevoRol });
+      }
+      this.nuevoCorreo = '';
+      this.errorInvitado = '';
+      this.accesoInicial = 'equipo';
+      this.sugerenciasUsuarios = this.sugerenciasUsuarios.filter((x) => x.correo.toLowerCase() !== correo);
+    },
+
     agregarInvitado() {
       this.errorInvitado = '';
       const correo = this.nuevoCorreo.trim().toLowerCase();
       if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-        this.errorInvitado = 'Ingresa un correo electrónico válido.';
+        if (this.sugerenciasUsuarios.length === 1) {
+          this.elegirUsuarioSugerido(this.sugerenciasUsuarios[0]);
+          return;
+        }
+        this.errorInvitado = 'Elige un usuario de la lista o ingresa un correo electrónico válido.';
         return;
       }
       if (this.invitados.some((i) => i.correo === correo)) {
@@ -112,6 +144,7 @@ document.addEventListener('alpine:init', () => {
       }
       this.invitados.push({ correo, rol: this.nuevoRol });
       this.nuevoCorreo = '';
+      this.sugerenciasUsuarios = [];
       this.accesoInicial = 'equipo';
     },
 

@@ -4,14 +4,14 @@
 {% block title %}{{ diagrama.titulo }} · Editor UML 2.5{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="{% static 'diagramas/css/lienzo.css' %}?v=20261217i">
+  <link rel="stylesheet" href="{% static 'diagramas/css/lienzo.css' %}?v=20261217q">
 {% endblock %}
 
 {% block scripts %}
-  <script defer src="{% static 'diagramas/lienzo/edicion_directa.js' %}?v=20261217j"></script>
+  <script defer src="{% static 'diagramas/lienzo/edicion_directa.js' %}?v=20261217q"></script>
   <script defer src="{% static 'diagramas/js/foto_uml.js' %}?v=20261217k"></script>
-  <script defer src="{% static 'asistente_ia/js/asistente_editor.js' %}?v=20261217k"></script>
-  <script defer src="{% static 'diagramas/lienzo/editor_uml.js' %}?v=20261217k"></script>
+  <script defer src="{% static 'asistente_ia/js/asistente_editor.js' %}?v=20261217m"></script>
+  <script defer src="{% static 'diagramas/lienzo/editor_uml.js' %}?v=20261217q"></script>
 {% endblock %}
 
 {% block lienzo_contenido %}
@@ -60,20 +60,95 @@
     </div>
 
     <div class="ide-barra__grupo">
-      <!-- Presencia colaborativa + IA visible (compacta) -->
+      <!-- Presencia colaborativa + IA interactiva -->
       <div class="presencia-pila" aria-label="Participantes conectados">
-    <span class="presencia-chip presencia-chip--ia" :title="'Asistente IA · proveedor preferido/configurado: ' + proveedorIa">
-          ● <span x-text="iaConsultando ? 'IA…' : 'IA'"></span>
-        </span>
-        <template x-for="p in conectados" :key="p.usuario_id">
-          <span class="chat-avatar" :title="p.nombre + ' (conectado)'" x-text="iniciales(p.nombre)"></span>
-        </template>
+        <div class="menu-desplegable" x-data="{ abierto: false }" @click.outside="abierto = false" @keydown.escape.window="abierto = false">
+          <button type="button" class="presencia-chip presencia-chip--ia presencia-chip--btn"
+                  @click="abierto = !abierto" :aria-expanded="abierto" aria-haspopup="menu"
+                  :title="'Asistente IA · ' + proveedorIa">
+            ● <span x-text="iaConsultando ? 'IA…' : 'IA'"></span>
+          </button>
+          <div class="menu-desplegable__panel" x-show="abierto" x-transition.origin.top.right x-cloak role="menu" style="min-width:265px;">
+            <div class="menu-desplegable__titulo">Estado del Asistente IA</div>
+            <div class="presencia-menu__info">
+              <div><strong>Motor:</strong> <span x-text="proveedorIa"></span></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:0.72rem;color:var(--color-texto-suave);">
+                <span x-text="saludIa.vision_disponible ? '✓ Visión activa' : '○ Visión sin configurar'"></span>
+                <span x-text="saludIa.whisper_disponible ? '✓ Voz activa' : '○ Voz navegador'"></span>
+              </div>
+            </div>
+            <div class="menu-desplegable__sep"></div>
+            <button type="button" class="menu-desplegable__item" role="menuitem"
+                    @click="abierto = false; pestanaDerecha = 'ia'; cambiarCanalChat('privado'); $nextTick(() => $refs.inputChatIa?.focus())">
+              <span>✦ Abrir Mi IA (Privado)<small>Consulta directa 1-a-1 sobre tu diagrama</small></span>
+            </button>
+            <button type="button" class="menu-desplegable__item" role="menuitem"
+                    @click="abierto = false; pestanaDerecha = 'ia'; cambiarCanalChat('grupal'); $nextTick(() => $refs.inputChatIa?.focus())">
+              <span>👥 Abrir chat Equipo (@IA)<small>Sala colaborativa con menciones tipo WhatsApp</small></span>
+            </button>
+            <button type="button" class="menu-desplegable__item" role="menuitem"
+                    @click="abierto = false; explicarConIa('¿Qué le falta o qué puedo mejorar en mi diagrama UML actual?')">
+              <span>💡 Revisar diagrama con IA<small>Diagnóstico rápido de clases y relaciones</small></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-desplegable" x-data="{ abierto: false }" @click.outside="abierto = false" @keydown.escape.window="abierto = false">
+          <button type="button" class="presencia-usuarios-btn" @click="abierto = !abierto"
+                  :aria-expanded="abierto" aria-haspopup="menu"
+                  :title="conectados.length ? ('Conectados ahora (' + conectados.length + '): ' + conectados.map(p => p.nombre).join(', ')) : 'Sin conexión en tiempo real'">
+            <template x-for="p in conectados.slice(0, 4)" :key="p.usuario_id">
+              <span class="chat-avatar chat-avatar--colab"
+                    :style="'background:' + colorColaborador(p.usuario_id, p.color) + ';color:#ffffff;'"
+                    :title="p.nombre + (p.rol ? (' · ' + p.rol) : '')"
+                    x-text="iniciales(p.nombre)"></span>
+            </template>
+            <span class="chat-avatar" x-show="conectados.length === 0" x-text="iniciales(usuarioActual?.nombre || 'U')"></span>
+            <span class="presencia-usuarios-btn__mas" x-show="conectados.length > 4" x-text="'+' + (conectados.length - 4)"></span>
+          </button>
+          <div class="menu-desplegable__panel" x-show="abierto" x-transition.origin.top.right x-cloak role="menu" style="min-width:265px;">
+            <div class="menu-desplegable__titulo" x-text="'Conectados en vivo (' + Math.max(conectados.length, 1) + ')'"></div>
+            <div class="presencia-menu__lista">
+              <template x-for="p in (conectados.length ? conectados : [{usuario_id: usuarioActual?.id || 'yo', nombre: usuarioActual?.nombre || 'Tú', rol: '{{ rol }}'}])" :key="p.usuario_id">
+                <div class="presencia-menu__fila">
+                  <span class="chat-avatar chat-avatar--colab"
+                        :style="'background:' + colorColaborador(p.usuario_id, p.color) + ';color:#ffffff;'"
+                        x-text="iniciales(p.nombre)"></span>
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <span style="font-size:0.82rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                            x-text="p.nombre + (String(p.usuario_id) === String(usuarioActual?.id) ? ' (Tú)' : '')"></span>
+                      <span class="pildora" style="font-size:0.64rem;padding:1px 6px;text-transform:capitalize;" x-show="p.rol" x-text="p.rol"></span>
+                    </div>
+                    <div style="font-size:0.7rem;" :style="'color:' + colorColaborador(p.usuario_id, p.color)"
+                         x-text="bloqueoActivoDeUsuario(p.usuario_id) || (wsConectado ? '● En línea en el lienzo' : '○ Sesión local')"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <div class="menu-desplegable__sep"></div>
+            <a class="menu-desplegable__item" role="menuitem" href="{% url 'colaboracion:colaboradores' diagrama_id=diagrama.id %}" @click="abierto = false">
+              {% include 'components/icono.html' with nombre='equipo' clase='icono--sm' %}
+              <span>Gestionar equipo y QR<small>Invitar editores/lectores y permisos</small></span>
+            </a>
+          </div>
+        </div>
       </div>
 
       <span class="ide-barra__sep"></span>
 
-      <button type="button" class="boton boton--secundario boton--xs" @click="deshacer()" :disabled="!puedeEditar || historialAtras.length === 0" title="Deshacer (Ctrl+Z)">↶</button>
-      <button type="button" class="boton boton--secundario boton--xs" @click="rehacer()" :disabled="!puedeEditar || historialAdelante.length === 0" title="Rehacer (Ctrl+Y)">↷</button>
+      <button type="button" class="boton boton--secundario boton--xs boton--icono-barra" @click="deshacer()" :disabled="!puedeEditar || historialAtras.length === 0"
+              :title="historialAtras.length ? ('Deshacer (' + historialAtras.length + ' paso/s) · Ctrl+Z') : 'Sin cambios recientes para deshacer (Ctrl+Z)'" aria-label="Deshacer">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+        </svg>
+      </button>
+      <button type="button" class="boton boton--secundario boton--xs boton--icono-barra" @click="rehacer()" :disabled="!puedeEditar || historialAdelante.length === 0"
+              :title="historialAdelante.length ? ('Rehacer (' + historialAdelante.length + ' paso/s) · Ctrl+Y') : 'Sin cambios para rehacer (Ctrl+Y)'" aria-label="Rehacer">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>
+        </svg>
+      </button>
 
       <span class="ide-barra__sep"></span>
 
@@ -99,15 +174,19 @@
           {% include 'components/icono.html' with nombre='abajo' clase='icono--sm' %}
         </button>
         <div class="menu-desplegable__panel" x-show="abierto" x-transition.origin.top.right x-cloak role="menu">
-          <div class="menu-desplegable__titulo">Enterprise Architect (XMI 1.1)</div>
-          <button type="button" class="menu-desplegable__item" role="menuitem" @click="abierto = false; abrirPreviewXmi()">
+          <div class="menu-desplegable__titulo">Enterprise Architect (Editable)</div>
+          <button type="button" class="menu-desplegable__item" role="menuitem" @click="abierto = false; abrirPreviewXmi('1.1')">
             {% include 'components/icono.html' with nombre='intercambio' clase='icono--sm' %}
-            <span>Exportar XMI 1.1<small>Vista previa y descarga sin pérdida</small></span>
+            <span>Exportar XMI 1.1 (EA)<small>Recomendado · validado con UML_EA.DTD</small></span>
+          </button>
+          <button type="button" class="menu-desplegable__item" role="menuitem" @click="abierto = false; abrirPreviewXmi('2.1')">
+            {% include 'components/icono.html' with nombre='intercambio' clase='icono--sm' %}
+            <span>Exportar XMI 2.1 (UML 2.5)<small>Formato moderno con extensión EA 15/16</small></span>
           </button>
           {% if puede_editar %}
           <a class="menu-desplegable__item" role="menuitem" href="{% url 'intercambio_xmi:importar' %}?destino={{ diagrama.id }}">
             {% include 'components/icono.html' with nombre='subir' clase='icono--sm' %}
-            <span>Importar / fusionar XMI<small>Trae clases desde EA a este diagrama</small></span>
+            <span>Importar / fusionar XMI<small>Acepta XMI 1.1 y XMI 2.1 desde EA</small></span>
           </a>
           {% endif %}
           <div class="menu-desplegable__sep"></div>
@@ -381,6 +460,7 @@
              @dragleave="arrastrandoPaleta = false"
              @drop.prevent="soltarDesdePaleta($event)"
              @pointerdown="iniciarPan($event)"
+             @contextmenu.prevent
              @pointermove.window="moverPuntero($event)"
              @pointerup.window="soltarPuntero($event)"
              @wheel.prevent="hacerZoomRueda($event)">
@@ -497,42 +577,122 @@
                  'uml-nodo--abstracta': c.tipo_elemento === 'abstracta',
                  'uml-nodo--enum': c.tipo_elemento === 'enumeracion'
                }"
-               :style="'left:' + posicionVisual(c).x + 'px;top:' + posicionVisual(c).y + 'px;width:' + anchoVisual(c) + 'px;height:' + altoClase(c) + 'px;'"
+               :style="'left:' + posicionVisual(c).x + 'px;top:' + posicionVisual(c).y + 'px;width:' + anchoVisual(c) + 'px;min-height:' + altoClase(c) + 'px;' + (bloqueoDeOtro(c.id) ? ('--color-colab:' + bloqueoDeOtro(c.id).color + ';') : '')"
                @mouseenter="claseHoverId = c.id"
                @mouseleave="if (claseHoverId === c.id) claseHoverId = null"
                @pointerdown.stop="iniciarArrastreClase($event, c)"
                @click.stop="clicClase(c, $event)"
                @dblclick.stop="if (herramienta === 'seleccionar') $dispatch('editar-clase-uml', {id: c.id})">
-            <div class="uml-nodo__bloqueo" x-show="bloqueoDeOtro(c.id)" x-text="'🔒 ' + (bloqueoDeOtro(c.id)?.nombre || 'Editando')"></div>
+            <div class="uml-nodo__bloqueo" x-show="bloqueoDeOtro(c.id)" x-text="'🔒 ' + (bloqueoDeOtro(c.id)?.nombre || 'Colaborador') + ' editando'"></div>
 
-            <div class="uml-nodo__cabecera" :style="{height: altoCabecera(c) + 'px'}">
+            <div class="uml-nodo__cabecera" :style="{height: altoCabecera(c) + 'px'}"
+                 @dblclick.stop="if (herramienta === 'seleccionar') iniciarEdicionInline('nombre', c)">
               <div class="uml-nodo__estereotipo" x-show="c.tipo_elemento !== 'clase' || c.estereotipo"
                    x-text="'«' + (c.estereotipo || c.tipo_elemento) + '»'"></div>
-              <div class="uml-nodo__titulo" :style="c.tipo_elemento === 'abstracta' ? 'font-style:italic;' : ''" :title="c.nombre" x-text="c.nombre"></div>
+              <template x-if="!esEditandoInline('nombre', c.id)">
+                <div class="uml-nodo__titulo" :style="c.tipo_elemento === 'abstracta' ? 'font-style:italic;' : ''" :title="c.nombre + ' (doble clic para renombrar)'" x-text="c.nombre"></div>
+              </template>
+              <template x-if="esEditandoInline('nombre', c.id)">
+                <input type="text" class="uml-inline-input uml-inline-input--titulo"
+                       x-model="edicionInline.valor"
+                       @pointerdown.stop @click.stop @dblclick.stop
+                       @keydown.enter.prevent="confirmarEdicionInline(false)"
+                       @keydown.escape.prevent="cancelarEdicionInline()"
+                       @blur="confirmarEdicionInline(false)">
+              </template>
+              <button type="button" class="uml-nodo__accion-rapida" x-show="puedeEditar && (claseHoverId === c.id || estaSeleccionado(c.id))"
+                      @pointerdown.stop @click.stop="$dispatch('editar-clase-uml', {id: c.id})" title="Propiedades avanzadas (EA)">✎</button>
             </div>
 
             <template x-if="c.tipo_elemento === 'enumeracion'">
-              <div class="uml-nodo__seccion">
+              <div class="uml-nodo__seccion uml-nodo__seccion--editable">
                 <template x-for="(val, idx) in (c.valores_enum || [])" :key="idx">
-                  <div class="uml-nodo__miembro" :title="val" x-text="val"></div>
+                  <div>
+                    <template x-if="!esEditandoInline('enum', c.id, idx)">
+                      <div class="uml-nodo__miembro" :title="val + ' (doble clic para editar)'" x-text="val"
+                           @dblclick.stop="if (herramienta === 'seleccionar') iniciarEdicionInline('enum', c, idx)"></div>
+                    </template>
+                    <template x-if="esEditandoInline('enum', c.id, idx)">
+                      <input type="text" class="uml-inline-input" x-model="edicionInline.valor"
+                             @pointerdown.stop @click.stop @dblclick.stop
+                             @keydown.enter.prevent="confirmarEdicionInline(false)"
+                             @keydown.escape.prevent="cancelarEdicionInline()"
+                             @blur="confirmarEdicionInline(false)">
+                    </template>
+                  </div>
                 </template>
+                <template x-if="esEditandoInline('enum', c.id, '__nuevo__')">
+                  <input type="text" class="uml-inline-input" x-model="edicionInline.valor" placeholder="NUEVO_VALOR"
+                         @pointerdown.stop @click.stop @dblclick.stop
+                         @keydown.enter.prevent="confirmarEdicionInline(true)"
+                         @keydown.escape.prevent="cancelarEdicionInline()"
+                         @blur="confirmarEdicionInline(false)">
+                </template>
+                <button type="button" class="uml-nodo__mas" x-show="puedeEditarElemento(c.id) && (claseHoverId === c.id || estaSeleccionado(c.id))"
+                        @pointerdown.stop @click.stop="agregarInlineRapido('enum', c)" title="Agregar valor enum directamente">+</button>
               </div>
             </template>
 
             <template x-if="c.tipo_elemento !== 'enumeracion'">
               <div>
-                <div class="uml-nodo__seccion">
+                <div class="uml-nodo__seccion uml-nodo__seccion--editable">
                   <template x-for="a in (c.atributos || [])" :key="a.id">
-                    <div class="uml-nodo__miembro" :style="a.es_estatico ? 'text-decoration:underline;' : ''"
-                         x-text="a.visibilidad + ' ' + a.nombre + ': ' + a.tipo + (a.es_clave_primaria ? ' «PK»' : '')"></div>
+                    <div>
+                      <template x-if="!esEditandoInline('atributo', c.id, a.id)">
+                        <div class="uml-nodo__miembro" :style="a.es_estatico ? 'text-decoration:underline;' : ''"
+                             title="Doble clic para editar directamente (ej. - monto: BigDecimal)"
+                             @dblclick.stop="if (herramienta === 'seleccionar') iniciarEdicionInline('atributo', c, a)"
+                             x-text="a.visibilidad + ' ' + a.nombre + ': ' + a.tipo + (a.es_clave_primaria ? ' «PK»' : '')"></div>
+                      </template>
+                      <template x-if="esEditandoInline('atributo', c.id, a.id)">
+                        <input type="text" class="uml-inline-input" x-model="edicionInline.valor"
+                               @pointerdown.stop @click.stop @dblclick.stop
+                               @keydown.enter.prevent="confirmarEdicionInline(false)"
+                               @keydown.escape.prevent="cancelarEdicionInline()"
+                               @blur="confirmarEdicionInline(false)">
+                      </template>
+                    </div>
                   </template>
-                  <div class="uml-nodo__vacio" x-show="!(c.atributos && c.atributos.length)">Sin atributos</div>
+                  <template x-if="esEditandoInline('atributo', c.id, '__nuevo__')">
+                    <input type="text" class="uml-inline-input" x-model="edicionInline.valor" placeholder="- campo: String"
+                           @pointerdown.stop @click.stop @dblclick.stop
+                           @keydown.enter.prevent="confirmarEdicionInline(true)"
+                           @keydown.escape.prevent="cancelarEdicionInline()"
+                           @blur="confirmarEdicionInline(false)">
+                  </template>
+                  <div class="uml-nodo__vacio" x-show="!(c.atributos && c.atributos.length) && !esEditandoInline('atributo', c.id, '__nuevo__')"
+                       @dblclick.stop="if (herramienta === 'seleccionar') agregarInlineRapido('atributo', c)">Sin atributos</div>
+                  <button type="button" class="uml-nodo__mas" x-show="puedeEditarElemento(c.id) && (claseHoverId === c.id || estaSeleccionado(c.id))"
+                          @pointerdown.stop @click.stop="agregarInlineRapido('atributo', c)" title="Agregar atributo directamente (estilo StarUML)">+</button>
                 </div>
-                <div class="uml-nodo__seccion uml-nodo__seccion--metodos">
+                <div class="uml-nodo__seccion uml-nodo__seccion--metodos uml-nodo__seccion--editable">
                   <template x-for="m in (c.metodos || [])" :key="m.id">
-                    <div class="uml-nodo__miembro" :title="firmaMetodo(m)" x-text="firmaMetodo(m) + (m.especificacion && m.especificacion.descripcion_funcional ? ' ⚡' : '')"></div>
+                    <div>
+                      <template x-if="!esEditandoInline('metodo', c.id, m.id)">
+                        <div class="uml-nodo__miembro" :title="firmaMetodo(m) + ' (doble clic para editar)'"
+                             @dblclick.stop="if (herramienta === 'seleccionar') iniciarEdicionInline('metodo', c, m)"
+                             x-text="firmaMetodo(m) + (m.especificacion && m.especificacion.descripcion_funcional ? ' ⚡' : '')"></div>
+                      </template>
+                      <template x-if="esEditandoInline('metodo', c.id, m.id)">
+                        <input type="text" class="uml-inline-input" x-model="edicionInline.valor"
+                               @pointerdown.stop @click.stop @dblclick.stop
+                               @keydown.enter.prevent="confirmarEdicionInline(false)"
+                               @keydown.escape.prevent="cancelarEdicionInline()"
+                               @blur="confirmarEdicionInline(false)">
+                      </template>
+                    </div>
                   </template>
-                  <div class="uml-nodo__vacio" x-show="!(c.metodos && c.metodos.length)">Sin métodos</div>
+                  <template x-if="esEditandoInline('metodo', c.id, '__nuevo__')">
+                    <input type="text" class="uml-inline-input" x-model="edicionInline.valor" placeholder="+ metodo(): void"
+                           @pointerdown.stop @click.stop @dblclick.stop
+                           @keydown.enter.prevent="confirmarEdicionInline(true)"
+                           @keydown.escape.prevent="cancelarEdicionInline()"
+                           @blur="confirmarEdicionInline(false)">
+                  </template>
+                  <div class="uml-nodo__vacio" x-show="!(c.metodos && c.metodos.length) && !esEditandoInline('metodo', c.id, '__nuevo__')"
+                       @dblclick.stop="if (herramienta === 'seleccionar') agregarInlineRapido('metodo', c)">Sin métodos</div>
+                  <button type="button" class="uml-nodo__mas" x-show="puedeEditarElemento(c.id) && (claseHoverId === c.id || estaSeleccionado(c.id))"
+                          @pointerdown.stop @click.stop="agregarInlineRapido('metodo', c)" title="Agregar método directamente (estilo StarUML)">+</button>
                 </div>
               </div>
             </template>
@@ -560,12 +720,30 @@
         <!-- Notas UML -->
         <template x-for="n in modelo.notas" :key="n.id">
           <div class="uml-nota"
-               :class="estaSeleccionado(n.id) ? 'uml-nota--sel' : ''"
-               :style="'left:' + posicionVisual(n).x + 'px;top:' + posicionVisual(n).y + 'px;width:' + (n.ancho || 210) + 'px;height:' + (n.alto || 90) + 'px;'"
+               :class="{ 'uml-nota--sel': estaSeleccionado(n.id), 'uml-nota--bloqueada': Boolean(bloqueoDeOtro(n.id)) }"
+               :style="'left:' + posicionVisual(n).x + 'px;top:' + posicionVisual(n).y + 'px;width:' + (n.ancho || 210) + 'px;height:' + (n.alto || 90) + 'px;' + (bloqueoDeOtro(n.id) ? ('--color-colab:' + bloqueoDeOtro(n.id).color + ';') : '')"
                @pointerdown.stop="iniciarArrastreNota($event, n)"
                @click.stop="if (!estaSeleccionado(n.id) && !$event.shiftKey && !$event.ctrlKey && !$event.metaKey && herramienta !== 'mano' && !espacioPulsado) seleccionarElemento('nota', n.id)"
                @dblclick.stop="$dispatch('editar-nota-uml', {id: n.id})"
-               :title="n.texto" x-text="n.texto"></div>
+               :title="n.texto">
+            <div class="uml-nodo__bloqueo" x-show="bloqueoDeOtro(n.id)" x-text="'🔒 ' + (bloqueoDeOtro(n.id)?.nombre || 'Colaborador') + ' editando'"></div>
+            <span x-text="n.texto"></span>
+          </div>
+        </template>
+      </div>
+
+      <!-- Capa superior de cursores remotos de color (siempre visible sobre clases y notas, estilo Figma) -->
+      <div class="lienzo-escenario lienzo-escenario--cursores" :style="'transform: translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')'">
+        <template x-for="cur in Object.values(cursoresRemotos || {})" :key="cur.usuario_id">
+          <div class="cursor-remoto"
+               :style="'transform: translate(' + cur.x + 'px,' + cur.y + 'px);--color-colab:' + colorColaborador(cur.usuario_id, cur.color) + ';'">
+            <svg class="cursor-remoto__flecha" width="18" height="22" viewBox="0 0 18 22" fill="none" aria-hidden="true">
+              <path d="M1.5 1.5L16 11.2L9.4 12.6L6.2 19.5L1.5 1.5Z"
+                    :fill="colorColaborador(cur.usuario_id, cur.color)"
+                    stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+            <span class="cursor-remoto__etiqueta" x-text="cur.nombre"></span>
+          </div>
         </template>
       </div>
 
@@ -583,11 +761,32 @@
         </template>
       </div>
 
-      <!-- Controles flotantes de trazado, layout y zoom (estilo draw.io) -->
+      <!-- Controles flotantes de cursor (Flecha/Mano), trazado, layout y zoom -->
       <div class="lienzo-flotante-zoom">
-        <button type="button" class="boton boton--secundario boton--xs"
-                :aria-pressed="herramienta === 'mano'" @click="seleccionarHerramienta(herramienta === 'mano' ? 'seleccionar' : 'mano')"
-                title="Mover vista: Espacio o botón central">Mano</button>
+        <div class="cursor-segmentado" role="group" aria-label="Modo de desplazamiento y selección">
+          <button type="button" class="cursor-segmentado__btn"
+                  :class="herramienta === 'seleccionar' ? 'cursor-segmentado__btn--activo' : ''"
+                  :aria-pressed="herramienta === 'seleccionar'"
+                  @click="seleccionarHerramienta('seleccionar')"
+                  title="Seleccionar y mover clases (V)" aria-label="Seleccionar y mover (V)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 3l14 7-6.5 2L10 19 5 3z"/>
+            </svg>
+          </button>
+          <button type="button" class="cursor-segmentado__btn"
+                  :class="herramienta === 'mano' ? 'cursor-segmentado__btn--activo' : ''"
+                  :aria-pressed="herramienta === 'mano'"
+                  @click="seleccionarHerramienta('mano')"
+                  title="Desplazar lienzo (H, Espacio o clic derecho)" aria-label="Desplazar lienzo (H)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/>
+              <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v6"/>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+            </svg>
+          </button>
+        </div>
+        <span class="ide-barra__sep" style="height:18px;"></span>
         <button type="button" class="boton boton--secundario boton--xs"
                 @click="estiloLinea = (estiloLinea === 'ortogonal' ? 'recta' : 'ortogonal')"
                 :title="estiloLinea === 'ortogonal' ? 'Cambiar a líneas rectas' : 'Cambiar a trazado ortogonal draw.io'">
@@ -596,11 +795,19 @@
         <button type="button" class="boton boton--secundario boton--xs" x-show="puedeEditar"
                 @click="autoOrdenar()" title="Reorganizar clases automáticamente">Ordenar</button>
         <button type="button" class="boton boton--secundario boton--xs"
+                :aria-pressed="ajusteCuadricula"
                 :style="ajusteCuadricula ? 'border-color:var(--color-primario);color:var(--color-primario-hover);' : ''"
-                @click="ajusteCuadricula = !ajusteCuadricula" title="Activar/desactivar ajuste a cuadrícula">Imán</button>
+                @click="ajusteCuadricula = !ajusteCuadricula"
+                :title="ajusteCuadricula ? 'Ajuste a cuadrícula activo (20 px) · Clic para desactivar' : 'Ajuste a cuadrícula desactivado · Clic para activar'"
+                aria-label="Ajustar a cuadrícula">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+          </svg>
+        </button>
         <span class="ide-barra__sep" style="height:18px;"></span>
         <button type="button" class="boton boton--secundario boton--xs" @click="cambiarZoom(-0.12)" title="Alejar">−</button>
-        <span style="font-size:0.78rem;min-width:42px;text-align:center;" x-text="Math.round(zoom * 100) + '%'"></span>
+        <button type="button" class="boton boton--secundario boton--xs" style="min-width:48px;justify-content:center;" @click="zoom = 1; centrarVista()" title="Restablecer zoom al 100 %" x-text="Math.round(zoom * 100) + '%'"></button>
         <button type="button" class="boton boton--secundario boton--xs" @click="cambiarZoom(0.12)" title="Acercar">+</button>
         <button type="button" class="boton boton--secundario boton--xs" @click="ajustarVista()" title="Ajustar diagrama a la pantalla">Ajustar</button>
       </div>
@@ -784,14 +991,24 @@
 
   <datalist id="tipos-uml-std">
     <option value="String"></option>
+    <option value="Text"></option>
+    <option value="Character"></option>
     <option value="Integer"></option>
     <option value="Long"></option>
+    <option value="Short"></option>
     <option value="BigDecimal"></option>
     <option value="Double"></option>
+    <option value="Float"></option>
     <option value="Boolean"></option>
     <option value="LocalDate"></option>
     <option value="LocalDateTime"></option>
+    <option value="LocalTime"></option>
     <option value="UUID"></option>
+    <option value="List<String>"></option>
+    <option value="Set<String>"></option>
+    <option value="Map<String, Object>"></option>
+    <option value="byte[]"></option>
+    <option value="void"></option>
   </datalist>
 
   {% include 'diagramas/parciales/edicion_directa.html' %}
@@ -806,14 +1023,18 @@
           <p>Inspecciona o descarga el modelo antes de abrirlo en Enterprise Architect.</p>
         </div>
       </div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="pestana" :class="tabXmi === 'xmi' ? 'pestana--activa' : ''" @click="tabXmi = 'xmi'">XMI 1.1 (EA)</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="pestana" :class="tabXmi === 'xmi11' ? 'pestana--activa' : ''" @click="cambiarTabXmi('xmi11')">XMI 1.1 (EA · Recomendado)</button>
+        <button type="button" class="pestana" :class="tabXmi === 'xmi21' ? 'pestana--activa' : ''" @click="cambiarTabXmi('xmi21')">XMI 2.1 (UML 2.5 · EA 15+)</button>
         <button type="button" class="pestana" :class="tabXmi === 'json' ? 'pestana--activa' : ''" @click="tabXmi = 'json'">JSON UML 2.5</button>
       </div>
-      <pre class="codigo-bloque" style="max-height:360px;" x-text="tabXmi === 'xmi' ? previewXmi : JSON.stringify(modelo, null, 2)"></pre>
+      <p style="font-size:0.8rem;color:var(--color-texto-suave);margin:0;">
+        <strong>En Enterprise Architect:</strong> crea o elige un paquete → <em>Publish → Import XMI</em> → selecciona el archivo descargado (UTF-8 con BOM para conservar tildes y ñ) → abre el diagrama en <em>Project Browser</em>.
+      </p>
+      <pre class="codigo-bloque" style="max-height:340px;" x-text="contenidoPreviewXmi()"></pre>
       <div class="modal-caja__acciones">
-        <button type="button" class="boton boton--secundario" :disabled="tabXmi === 'xmi' && !xmiListo" @click="copiarPreviewXmi()">Copiar</button>
-        <a class="boton" x-show="xmiListo" :href="rutasApi.urlXmiDescargar">Descargar .xmi</a>
+        <button type="button" class="boton boton--secundario" :disabled="tabXmi !== 'json' && !xmiListo" @click="copiarPreviewXmi()">Copiar</button>
+        <a class="boton" x-show="xmiListo" :href="urlDescargaXmiActiva()">Descargar <span x-text="tabXmi === 'xmi21' ? 'XMI 2.1' : 'XMI 1.1'"></span> (.xmi)</a>
         <button type="button" class="boton boton--secundario" @click="modalXmiAbierto = false">Cerrar</button>
       </div>
     </div>

@@ -10,8 +10,10 @@ from django.dispatch import Signal
 from diagramador.diagramas.domain.concurrencia import ids_elementos_modificados
 from diagramador.diagramas.domain.errores import (
     DiagramaNoEncontrado,
+    VersionNoEncontrada as VersionNoEncontrada,
     ElementoBloqueadoError,
     ErrorDiagramas as ErrorDiagramas,
+    SinPermisoDiagrama as SinPermisoDiagrama,
 )
 from diagramador.diagramas.domain.modelo_uml import normalizar_modelo_dict
 from diagramador.diagramas.domain.reglas import (
@@ -237,6 +239,29 @@ def obtener_svg_diagrama(diagrama_id) -> str:
     return renderizar_svg_uml(modelo, titulo=diagrama.titulo)
 
 
+def listar_versiones(usuario, diagrama_id) -> list[dict]:
+    """Lista las versiones guardadas de un diagrama respetando permisos del usuario."""
+    from diagramador.diagramas.features.versionar_diagrama.services import VersionarDiagramaService
+
+    datos = VersionarDiagramaService().listar(usuario, diagrama_id)
+    salida = []
+    for v in datos["versiones"]:
+        autor = v.creado_por
+        salida.append(
+            {
+                "id": str(v.id),
+                "numero": v.numero,
+                "nombre": v.nombre,
+                "descripcion": v.descripcion,
+                "tipo": v.tipo,
+                "hash_contenido": v.hash_contenido,
+                "creado_por": getattr(autor, "nombre", "") or getattr(autor, "correo", "Sistema") if autor else "Sistema",
+                "fecha_creacion": v.fecha_creacion.isoformat(),
+            }
+        )
+    return salida
+
+
 # --- Registro de implementaciones de apps superiores (se llama en su AppConfig.ready) ---
 
 def registrar_control_acceso(implementacion) -> None:
@@ -252,3 +277,10 @@ def registrar_asistente_modelos(implementacion) -> None:
 def registrar_importador_xmi(implementacion) -> None:
     """intercambio_xmi entrega la lectura de archivos XMI (puerto ImportadorXMI)."""
     contenedor.registrar_importador_xmi(implementacion)
+
+
+def comparar_version_actual(usuario, diagrama_id, version_id) -> dict:
+    """Compara una versión del mismo diagrama con su estado presente."""
+    from diagramador.diagramas.features.versionar_diagrama.services import VersionarDiagramaService
+
+    return VersionarDiagramaService().comparar(usuario, diagrama_id, desde_version_id=version_id)

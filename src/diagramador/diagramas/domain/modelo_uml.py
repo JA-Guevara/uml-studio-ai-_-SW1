@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 import uuid
 from typing import Literal
 
@@ -44,8 +45,12 @@ TIPOS_DATO_ESTANDAR = {
     "string",
     "str",
     "text",
+    "char",
+    "character",
     "int",
     "integer",
+    "short",
+    "byte",
     "long",
     "double",
     "float",
@@ -54,12 +59,18 @@ TIPOS_DATO_ESTANDAR = {
     "boolean",
     "bool",
     "date",
+    "time",
     "datetime",
     "localdate",
+    "localtime",
     "localdatetime",
     "uuid",
     "void",
     "list",
+    "set",
+    "map",
+    "byte[]",
+    "object",
 }
 
 MAPA_VISIBILIDAD = {
@@ -260,22 +271,29 @@ class ModeloUML(BaseModel):
         return next((c for c in self.clases if c.nombre.strip().casefold() == objetivo), None)
 
 
+def _clave_normalizada(valor: str | None) -> str:
+    sin_tildes = "".join(
+        c for c in unicodedata.normalize("NFKD", str(valor or "")) if not unicodedata.combining(c)
+    )
+    return sin_tildes.strip().lower()
+
+
 def normalizar_visibilidad(valor: str | None, default: VisibilidadUML = "-") -> VisibilidadUML:
     if not valor:
         return default
-    return MAPA_VISIBILIDAD.get(valor.strip().lower(), default)  # type: ignore[return-value]
+    return MAPA_VISIBILIDAD.get(_clave_normalizada(valor), default)  # type: ignore[return-value]
 
 
 def normalizar_tipo_elemento(valor: str | None) -> TipoElementoUML:
     if not valor:
         return "clase"
-    return MAPA_ELEMENTO.get(valor.strip().lower(), "clase")  # type: ignore[return-value]
+    return MAPA_ELEMENTO.get(_clave_normalizada(valor), "clase")  # type: ignore[return-value]
 
 
 def normalizar_tipo_relacion(valor: str | None) -> TipoRelacionUML:
     if not valor:
         return "asociacion"
-    return MAPA_RELACION.get(valor.strip().lower(), "asociacion")  # type: ignore[return-value]
+    return MAPA_RELACION.get(_clave_normalizada(valor), "asociacion")  # type: ignore[return-value]
 
 
 def normalizar_modelo_dict(raw: dict | None) -> ModeloUML:

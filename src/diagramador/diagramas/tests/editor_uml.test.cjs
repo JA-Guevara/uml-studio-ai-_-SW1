@@ -214,3 +214,125 @@ test('chat dual (Mi IA privado sin @IA + menciones @ WhatsApp en grupal) y patro
   assert.equal(e.modelo.clases.length, clasesAntes + 2);
   assert.equal(e.modelo.relaciones.length, relAntes + 1);
 });
+
+test('autoOrdenar preserva jerarquía topológica y geomRel rodea obstáculos sin cruzar cajas', () => {
+  const e = editor();
+  e.programarGuardado = () => {};
+  e.ajustarVista = () => {};
+  e.modelo.clases = [
+    { id: 'c_adelanto', nombre: 'Adelanto', x: 10, y: 10, ancho: 230, atributos: [{ id: 'a1', nombre: 'id', tipo: 'UUID', visibilidad: '-' }], metodos: [] },
+    { id: 'c_cliente', nombre: 'Cliente', x: 20, y: 20, ancho: 230, atributos: [{ id: 'a2', nombre: 'ci', tipo: 'String', visibilidad: '-' }], metodos: [] },
+    { id: 'c_cuota', nombre: 'Cuota', x: 30, y: 30, ancho: 230, atributos: [{ id: 'a3', nombre: 'monto', tipo: 'BigDecimal', visibilidad: '-' }], metodos: [] },
+    { id: 'c_estado', nombre: 'EstadoVenta', x: 40, y: 40, ancho: 230, atributos: [{ id: 'a4', nombre: 'nombre', tipo: 'String', visibilidad: '-' }], metodos: [] },
+    { id: 'c_trans', nombre: 'Transaccion', x: 50, y: 50, ancho: 230, atributos: [{ id: 'a5', nombre: 'tipo', tipo: 'String', visibilidad: '-' }], metodos: [] },
+    { id: 'c_venta', nombre: 'Venta', x: 60, y: 60, ancho: 230, atributos: [{ id: 'a6', nombre: 'total', tipo: 'BigDecimal', visibilidad: '-' }], metodos: [] },
+  ];
+  e.modelo.relaciones = [
+    { id: 'r1', origen_id: 'c_venta', destino_id: 'c_cuota', tipo: 'asociacion', multiplicidad_origen: '1', multiplicidad_destino: '1..*' },
+    { id: 'r2', origen_id: 'c_venta', destino_id: 'c_cliente', tipo: 'asociacion', multiplicidad_origen: '1', multiplicidad_destino: '1' },
+    { id: 'r3', origen_id: 'c_venta', destino_id: 'c_estado', tipo: 'asociacion', multiplicidad_origen: '1', multiplicidad_destino: '1..1' },
+    { id: 'r4', origen_id: 'c_venta', destino_id: 'c_trans', tipo: 'asociacion', multiplicidad_origen: '1', multiplicidad_destino: '1..1' },
+    { id: 'r5', origen_id: 'c_trans', destino_id: 'c_adelanto', tipo: 'asociacion', multiplicidad_origen: '1..1', multiplicidad_destino: '1..1' },
+  ];
+
+  e.autoOrdenar();
+  const pos = Object.fromEntries(e.modelo.clases.map((c) => [c.nombre, c]));
+  assert.ok(pos.Venta.y < pos.Transaccion.y && pos.Transaccion.y < pos.Adelanto.y);
+  assert.equal(pos.Cliente.y, pos.EstadoVenta.y);
+  assert.equal(pos.Cuota.y, pos.Transaccion.y);
+  // Adelanto queda centrado exactamente bajo su padre Transaccion
+  assert.equal(Math.round(pos.Adelanto.x), Math.round(pos.Transaccion.x));
+
+  // Si tres clases quedan en fila horizontal y los extremos se conectan, el cable rodea la del medio sin cruzarla
+  e.modelo.clases = [
+    { id: 'izq', nombre: 'EstadoVenta', x: 80, y: 200, ancho: 220, atributos: [], metodos: [] },
+    { id: 'med', nombre: 'Transaccion', x: 400, y: 200, ancho: 220, atributos: [], metodos: [] },
+    { id: 'der', nombre: 'Venta', x: 720, y: 200, ancho: 220, atributos: [], metodos: [] },
+  ];
+  e.modelo.relaciones = [{ id: 'r_salto', origen_id: 'izq', destino_id: 'der', tipo: 'asociacion', multiplicidad_origen: '1', multiplicidad_destino: '1' }];
+  const g = e.geomRel(e.modelo.relaciones[0]);
+  const rMed = e._rectClase(e.modelo.clases[1]);
+  assert.ok(g.my < rMed.y || g.my > rMed.y + rMed.h);
+});
+
+test('edición directa inline estilo StarUML y atajos de cursor V/H', () => {
+  const e = editor();
+  e.programarGuardado = () => {};
+  e.$nextTick = () => {};
+  const clase = e.modelo.clases[0];
+  clase.atributos = [];
+  clase.metodos = [];
+
+  // Renombrar clase inline
+  e.iniciarEdicionInline('nombre', clase);
+  e.edicionInline.valor = 'Factura Venta';
+  e.confirmarEdicionInline(false);
+  assert.equal(clase.nombre, 'FacturaVenta');
+
+  // Agregar atributo inline estilo StarUML con tipo abreviado y PK
+  e.agregarInlineRapido('atributo', clase);
+  e.edicionInline.valor = '+ codigo factura: uuid PK';
+  e.confirmarEdicionInline(false);
+  assert.equal(clase.atributos.length, 1);
+  assert.equal(clase.atributos[0].visibilidad, '+');
+  assert.equal(clase.atributos[0].nombre, 'codigoFactura');
+  assert.equal(clase.atributos[0].tipo, 'UUID');
+  assert.equal(clase.atributos[0].es_clave_primaria, true);
+
+  // Agregar método inline con parámetros y retorno abreviado
+  e.agregarInlineRapido('metodo', clase);
+  e.edicionInline.valor = '+ calcularTotal(tasa: double, notas: str): dec';
+  e.confirmarEdicionInline(false);
+  assert.equal(clase.metodos.length, 1);
+  assert.equal(clase.metodos[0].nombre, 'calcularTotal');
+  assert.equal(clase.metodos[0].tipo_retorno, 'BigDecimal');
+  assert.deepEqual(copia(clase.metodos[0].parametros.map((p) => [p.nombre, p.tipo])), [['tasa', 'Double'], ['notas', 'String']]);
+
+  // Atajos de cursor H (mano) y V (seleccionar)
+  e.teclaLienzo({ key: 'h', target: { tagName: 'BODY' } });
+  assert.equal(e.herramienta, 'mano');
+  e.teclaLienzo({ key: 'v', target: { tagName: 'BODY' } });
+  assert.equal(e.herramienta, 'seleccionar');
+});
+
+test('presencia, cursores y bloqueos conservan color por colaborador y limpian desconectados', () => {
+  const e = editor();
+  const cid = e.modelo.clases[0].id;
+  e.usuarioActual = { id: 'u-yo', nombre: 'Yo' };
+  e.procesarEventoWs({
+    tipo: 'PRESENCIA',
+    conectados: [
+      { usuario_id: 'u-yo', nombre: 'Yo', rol: 'propietario', color: '#2563EB' },
+      { usuario_id: 'u-ana', nombre: 'Ana', rol: 'editor', color: '#DB2777' },
+      { usuario_id: 'u-carlos', nombre: 'Carlos', rol: 'lector', color: '#D97706' },
+    ],
+    bloqueos: {
+      [cid]: { elemento_id: cid, usuario_id: 'u-ana', nombre: 'Ana', color: '#DB2777' },
+    },
+  });
+
+  // Bloqueo de otro devuelve color exacto del colaborador y actividad en lista
+  const bloq = e.bloqueoDeOtro(cid);
+  assert.equal(bloq.nombre, 'Ana');
+  assert.equal(bloq.color, '#DB2777');
+  assert.match(e.bloqueoActivoDeUsuario('u-ana'), /Editando/);
+
+  // Cursor remoto guarda color único del colaborador y nunca el propio
+  e.procesarEventoWs({ tipo: 'CURSOR', usuario_id: 'u-yo', nombre: 'Yo', color: '#2563EB', x: 10, y: 10 });
+  e.procesarEventoWs({ tipo: 'CURSOR', usuario_id: 'u-ana', nombre: 'Ana', color: '#DB2777', x: 240, y: 180 });
+  e.procesarEventoWs({ tipo: 'CURSOR', usuario_id: 'u-carlos', nombre: 'Carlos', x: 500, y: 120 });
+  assert.equal(e.cursoresRemotos['u-yo'], undefined);
+  assert.equal(e.cursoresRemotos['u-ana'].color, '#DB2777');
+  assert.equal(e.cursoresRemotos['u-carlos'].color, '#D97706');
+
+  // Cuando Carlos sale de PRESENCIA, su cursor remoto se elimina automáticamente
+  e.procesarEventoWs({
+    tipo: 'PRESENCIA',
+    conectados: [
+      { usuario_id: 'u-yo', nombre: 'Yo', rol: 'propietario', color: '#2563EB' },
+      { usuario_id: 'u-ana', nombre: 'Ana', rol: 'editor', color: '#DB2777' },
+    ],
+  });
+  assert.equal(e.cursoresRemotos['u-carlos'], undefined);
+  assert.ok(e.cursoresRemotos['u-ana']);
+});

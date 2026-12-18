@@ -7,6 +7,27 @@ document.addEventListener('alpine:init', () => {
   const copiar = (valor) => JSON.parse(JSON.stringify(valor));
   const identificador = /^[A-Za-z_][A-Za-z0-9_]*$/;
   const nuevoId = (prefijo) => `${prefijo}_${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`;
+  const GRUPOS_TIPOS_ATRIBUTO = [
+    { grupo: 'Texto', tipos: ['String', 'Text', 'Character'] },
+    { grupo: 'Números y Moneda', tipos: ['Integer', 'Long', 'Double', 'Float', 'BigDecimal', 'Short'] },
+    { grupo: 'Fecha y Hora', tipos: ['LocalDate', 'LocalDateTime', 'LocalTime'] },
+    { grupo: 'Identificador y Lógico', tipos: ['UUID', 'Boolean'] },
+    { grupo: 'Colecciones y Binario', tipos: ['List<String>', 'Set<String>', 'Map<String, Object>', 'byte[]'] },
+  ];
+  const GRUPOS_TIPOS_RETORNO = [
+    { grupo: 'Sin retorno', tipos: ['void'] },
+    ...GRUPOS_TIPOS_ATRIBUTO,
+  ];
+  const sugerirIdentificador = (crudo, pascal = false) => {
+    const sinTildes = String(crudo || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    const palabras = sinTildes.replace(/[^A-Za-z0-9_]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!palabras.length) return pascal ? 'Clase1' : 'campo';
+    const unido = palabras.map((w, idx) => {
+      if (idx === 0 && !pascal) return w[0].toLowerCase() + w.slice(1);
+      return w[0].toUpperCase() + w.slice(1);
+    }).join('');
+    return /^[0-9]/.test(unido) ? `_${unido}` : unido;
+  };
 
   Alpine.data('edicionDirectaUML', () => ({
     // --- Propiedades de Clase / Interfaz / Abstracta / Enumeración ---
@@ -16,6 +37,73 @@ document.addEventListener('alpine:init', () => {
     tabClaseDirecta: 'general',
     soloLecturaClaseDirecta: false,
     errorClaseDirecta: '',
+    mostrarOpcionesAvanzadasAtr: false,
+    gruposTiposAtributo: GRUPOS_TIPOS_ATRIBUTO,
+    gruposTiposRetorno: GRUPOS_TIPOS_RETORNO,
+
+    tiposDelDiagrama() {
+      const nombres = (this.modelo?.clases || []).map((c) => c.nombre).filter(Boolean);
+      return [...new Set(nombres)].sort((a, b) => a.localeCompare(b));
+    },
+
+    catalogoTiposPlano(incluirVoid = false) {
+      const grupos = incluirVoid ? this.gruposTiposRetorno : this.gruposTiposAtributo;
+      return [...grupos.flatMap((g) => g.tipos), ...this.tiposDelDiagrama()];
+    },
+
+    esTipoCatalogo(tipo, incluirVoid = false) {
+      const v = String(tipo || '').trim();
+      return this.catalogoTiposPlano(incluirVoid).includes(v);
+    },
+
+    esNombreInvalido(texto, max = 80) {
+      const limpio = String(texto || '').trim();
+      return !limpio || limpio.length > max || !identificador.test(limpio);
+    },
+
+    hayNombresCorregibles() {
+      const c = this.claseDirecta;
+      if (!c) return false;
+      if (this.esNombreInvalido(c.nombre, 100)) return true;
+      if ((c.atributos || []).some((a) => this.esNombreInvalido(a.nombre, 80))) return true;
+      if ((c.metodos || []).some((m) => this.esNombreInvalido(m.nombre, 80) || (m.parametros || []).some((p) => this.esNombreInvalido(p.nombre, 80)))) return true;
+      if (c.tipo_elemento === 'enumeracion' && (c.valores_enum || []).some((v) => this.esNombreInvalido(v, 80))) return true;
+      return false;
+    },
+
+    corregirNombresClaseDirecta() {
+      const c = this.claseDirecta;
+      if (!c || this.soloLecturaClaseDirecta) return;
+      if (this.esNombreInvalido(c.nombre, 100)) {
+        c.nombre = sugerirIdentificador(c.nombre, true);
+      }
+      const vistosAtr = new Set();
+      for (const a of c.atributos || []) {
+        if (this.esNombreInvalido(a.nombre, 80)) {
+          let base = sugerirIdentificador(a.nombre, false);
+          let cand = base;
+          let k = 2;
+          while (vistosAtr.has(cand.toLowerCase())) cand = `${base}${k++}`;
+          a.nombre = cand;
+        }
+        vistosAtr.add(String(a.nombre || '').toLowerCase());
+        if (!String(a.tipo || '').trim()) a.tipo = 'String';
+      }
+      for (const m of c.metodos || []) {
+        if (this.esNombreInvalido(m.nombre, 80)) m.nombre = sugerirIdentificador(m.nombre, false);
+        if (!String(m.tipo_retorno || '').trim()) m.tipo_retorno = 'void';
+        for (const p of m.parametros || []) {
+          if (this.esNombreInvalido(p.nombre, 80)) p.nombre = sugerirIdentificador(p.nombre, false);
+          if (!String(p.tipo || '').trim()) p.tipo = 'String';
+        }
+      }
+      if (c.tipo_elemento === 'enumeracion') {
+        c.valores_enum = (c.valores_enum || []).map((v) =>
+          this.esNombreInvalido(v, 80) ? sugerirIdentificador(v, true).toUpperCase() : v
+        );
+      }
+      this.errorClaseDirecta = this.validarClaseDirecta(c);
+    },
 
     // --- Propiedades de Relación UML 2.5 ---
     relacionDirectaAbierta: false,
@@ -45,6 +133,7 @@ document.addEventListener('alpine:init', () => {
       this.claseDirecta.valores_enum ||= [];
       this.soloLecturaClaseDirecta = !editable;
       this.errorClaseDirecta = '';
+      this.mostrarOpcionesAvanzadasAtr = false;
       this.tabClaseDirecta = this.claseDirecta.tipo_elemento === 'enumeracion' && tabInicial !== 'general'
         ? 'enum'
         : (tabInicial || 'general');
@@ -124,31 +213,42 @@ document.addEventListener('alpine:init', () => {
     validarClaseDirecta(clase) {
       const nombreValido = (s, max) => typeof s === 'string' && s.length <= max && identificador.test(s);
       const tipoValido = (t) => typeof t === 'string' && t.trim() && t.length <= 80;
-      if (!nombreValido(clase.nombre, 100)) return 'El nombre de la clase debe ser un identificador UML válido.';
+      if (!nombreValido(clase.nombre, 100)) {
+        return `El nombre de clase «${clase.nombre || '(vacío)'}» debe ser un identificador UML válido sin espacios ni tildes (ej. «${sugerirIdentificador(clase.nombre, true)}»).`;
+      }
       if (this.modelo.clases.some((c) => c.id !== clase.id && c.nombre.toLowerCase() === clase.nombre.toLowerCase())) {
         return 'Ya existe una clase con ese nombre.';
       }
       const atributos = new Set();
       for (const a of clase.atributos) {
-        if (!nombreValido(a.nombre, 80) || !tipoValido(a.tipo)) return 'Comprueba el nombre y tipo de los atributos.';
-        if (atributos.has(a.nombre.toLowerCase())) return 'No puede haber dos atributos con el mismo nombre.';
+        if (!nombreValido(a.nombre, 80)) {
+          return `El atributo «${a.nombre || '(vacío)'}» no es un identificador válido (sin espacios ni tildes, p. ej. «${sugerirIdentificador(a.nombre, false)}»).`;
+        }
+        if (!tipoValido(a.tipo)) {
+          return `Define un tipo de dato válido para el atributo «${a.nombre}».`;
+        }
+        if (atributos.has(a.nombre.toLowerCase())) return `No puede haber dos atributos con el mismo nombre («${a.nombre}»).`;
         atributos.add(a.nombre.toLowerCase());
       }
       const firmas = new Set();
       for (const m of clase.metodos) {
-        if (!nombreValido(m.nombre, 80) || !tipoValido(m.tipo_retorno)) return 'Comprueba el nombre y retorno de los métodos.';
+        if (!nombreValido(m.nombre, 80)) {
+          return `El método «${m.nombre || '(vacío)'}» no es un identificador válido (ej. «${sugerirIdentificador(m.nombre, false)}»).`;
+        }
+        if (!tipoValido(m.tipo_retorno)) return `Define un tipo de retorno válido para el método «${m.nombre}».`;
         const nombres = new Set();
         for (const p of m.parametros || []) {
-          if (!nombreValido(p.nombre, 80) || !tipoValido(p.tipo)) return 'Comprueba los parámetros del método.';
-          if (nombres.has(p.nombre.toLowerCase())) return 'Un método no puede tener dos parámetros con el mismo nombre.';
+          if (!nombreValido(p.nombre, 80)) return `El parámetro «${p.nombre || '(vacío)'}» de «${m.nombre}» no es un identificador válido.`;
+          if (!tipoValido(p.tipo)) return `Define un tipo válido para el parámetro «${p.nombre}».`;
+          if (nombres.has(p.nombre.toLowerCase())) return `El método «${m.nombre}» tiene dos parámetros con el mismo nombre («${p.nombre}»).`;
           nombres.add(p.nombre.toLowerCase());
         }
         const firma = `${m.nombre}(${(m.parametros || []).map((p) => p.tipo.trim()).join(',')})`;
-        if (firmas.has(firma)) return 'Ya existe un método con esa firma.';
+        if (firmas.has(firma)) return `Ya existe un método con esa firma («${firma}»).`;
         firmas.add(firma);
       }
       if (clase.tipo_elemento === 'enumeracion') {
-        if (clase.valores_enum.some((v) => !nombreValido(v, 80))) return 'Comprueba los valores de la enumeración.';
+        if (clase.valores_enum.some((v) => !nombreValido(v, 80))) return 'Los valores de la enumeración deben ser identificadores sin espacios ni tildes (ej. ACTIVO).';
         if (new Set(clase.valores_enum).size !== clase.valores_enum.length) return 'No se admiten valores de enumeración repetidos.';
       }
       return '';

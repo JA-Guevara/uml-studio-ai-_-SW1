@@ -56,6 +56,7 @@ document.addEventListener('alpine:init', () => {
     panY: 24,
     arrastrando: null,
     panInicio: null,
+    edicionInline: null,
 
     // Undo / Redo
     historialAtras: [],
@@ -81,8 +82,9 @@ document.addEventListener('alpine:init', () => {
     // Modal XMI
     modalXmiAbierto: false,
     xmiListo: false,
-    tabXmi: 'xmi',
+    tabXmi: 'xmi11',
     previewXmi: 'Cargando XMI…',
+    previewXmiCache: {},
 
     cambiosSinGuardar: false,
     tourAbierto: false,
@@ -140,6 +142,7 @@ document.addEventListener('alpine:init', () => {
 
       this.medirLatencia();
       setInterval(() => this.medirLatencia(), 25000);
+      setInterval(() => this.limpiarCursoresInactivos(), 3000);
       this.consultarSaludIa();
       if (new URLSearchParams(window.location.search).get('foto') === '1') {
         this.canalChat = 'privado';
@@ -216,6 +219,13 @@ document.addEventListener('alpine:init', () => {
       if (ev.tipo === 'PRESENCIA') {
         this.conectados = ev.conectados || [];
         if (ev.bloqueos) this.bloqueos = ev.bloqueos;
+        // Limpiar cursores de colaboradores que salieron de la sala
+        const activos = new Set(this.conectados.map(p => String(p.usuario_id)));
+        const vigentes = {};
+        for (const [uid, cur] of Object.entries(this.cursoresRemotos || {})) {
+          if (activos.has(String(uid))) vigentes[uid] = cur;
+        }
+        this.cursoresRemotos = vigentes;
       } else if (ev.tipo === 'ELEMENTO_BLOQUEADO') {
         this.bloqueos = { ...this.bloqueos, [ev.elemento_id]: ev.bloqueado_por };
       } else if (ev.tipo === 'ELEMENTO_DESBLOQUEADO') {
@@ -224,10 +234,19 @@ document.addEventListener('alpine:init', () => {
         this.bloqueos = copia;
       } else if (ev.tipo === 'BLOQUEO_RECHAZADO') {
         window.mostrarToast('warning', `${ev.bloqueado_por?.nombre || 'Otro colaborador'} está editando este elemento.`);
-      } else if (ev.tipo === 'CURSOR' && ev.usuario_id !== this.usuarioActual.id) {
+      } else if (ev.tipo === 'CURSOR' && String(ev.usuario_id) !== String(this.usuarioActual.id)) {
+        const color = this.colorColaborador(ev.usuario_id, ev.color);
         this.cursoresRemotos = {
           ...this.cursoresRemotos,
-          [ev.usuario_id]: { usuario_id: ev.usuario_id, nombre: ev.nombre, x: ev.x, y: ev.y },
+          [ev.usuario_id]: {
+            usuario_id: ev.usuario_id,
+            nombre: ev.nombre || 'Colaborador',
+            color,
+            rol: ev.rol || '',
+            x: ev.x,
+            y: ev.y,
+            vistoEn: Date.now(),
+          },
         };
       } else if (ev.tipo === 'DIAGRAMA_ACTUALIZADO') {
         if (ev.modelo) {
@@ -376,10 +395,44 @@ document.addEventListener('alpine:init', () => {
     },
 
 
+    colorColaborador(usuarioId, colorExplicito = '') {
+      if (colorExplicito) return colorExplicito;
+      const conectado = (this.conectados || []).find(p => String(p.usuario_id) === String(usuarioId));
+      if (conectado?.color) return conectado.color;
+      const paleta = ['#2563EB', '#059669', '#D97706', '#DC2626', '#7C3AED', '#0891B2', '#DB2777', '#4F46E5'];
+      let h = 0;
+      const s = String(usuarioId || '0');
+      for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+      return paleta[h % paleta.length];
+    },
+
+    limpiarCursoresInactivos() {
+      const limite = Date.now() - 12000;
+      const actuales = this.cursoresRemotos || {};
+      let cambio = false;
+      const vigentes = {};
+      for (const [uid, cur] of Object.entries(actuales)) {
+        if (!cur.vistoEn || cur.vistoEn >= limite) vigentes[uid] = cur;
+        else cambio = true;
+      }
+      if (cambio) this.cursoresRemotos = vigentes;
+    },
+
     bloqueoDeOtro(elementoId) {
       const b = this.bloqueos[elementoId];
-      if (!b || b.usuario_id === this.usuarioActual.id) return null;
-      return b;
+      if (!b || String(b.usuario_id) === String(this.usuarioActual.id)) return null;
+      return { ...b, color: this.colorColaborador(b.usuario_id, b.color) };
+    },
+
+    bloqueoActivoDeUsuario(usuarioId) {
+      for (const [elemId, b] of Object.entries(this.bloqueos || {})) {
+        if (String(b?.usuario_id) !== String(usuarioId)) continue;
+        const cls = (this.modelo.clases || []).find(c => c.id === elemId);
+        if (cls) return `Editando «${cls.nombre}»`;
+        const nota = (this.modelo.notas || []).find(n => n.id === elemId);
+        if (nota) return 'Editando nota';
+      }
+      return '';
     },
 
     puedeEditarElemento(elementoId) {
@@ -480,17 +533,18 @@ document.addEventListener('alpine:init', () => {
     },
 
     altoClase(c) {
-      if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && c && c.id) {
+      const extraNuevo = this.edicionInline?.esNuevo && this.edicionInline.claseId === c?.id ? 20 : 0;
+      if (!extraNuevo && typeof document !== 'undefined' && typeof document.querySelector === 'function' && c && c.id) {
         const nodo = document.querySelector(`.uml-nodo[data-clase-id="${c.id}"]`);
         if (nodo && nodo.offsetHeight > 40) return nodo.offsetHeight;
       }
       const cab = this.altoCabecera(c);
       if (c.tipo_elemento === 'enumeracion') {
-        return Math.max(88, cab + Math.max(1, (c.valores_enum || []).length) * 18 + 16);
+        return Math.max(88, cab + Math.max(1, (c.valores_enum || []).length) * 18 + 16 + extraNuevo);
       }
       const atrs = Math.max(1, (c.atributos || []).length) * 17;
       const mets = Math.max(1, (c.metodos || []).length) * 17;
-      return Math.max(106, cab + atrs + mets + 26);
+      return Math.max(106, cab + atrs + mets + 26 + extraNuevo);
     },
 
     lineaMetodos(c) {
@@ -540,14 +594,93 @@ document.addEventListener('alpine:init', () => {
       return (idx - (grupo.length - 1) / 2) * 24;
     },
 
+    _rectClase(c) {
+      return { ...this.posicionVisual(c), w: this.anchoVisual(c), h: this.altoClase(c) };
+    },
+
+    _segmentoCruzaRect(ax, ay, bx, by, r, pad = 10) {
+      const minX = Math.min(ax, bx);
+      const maxX = Math.max(ax, bx);
+      const minY = Math.min(ay, by);
+      const maxY = Math.max(ay, by);
+      const rx1 = r.x - pad;
+      const ry1 = r.y - pad;
+      const rx2 = r.x + r.w + pad;
+      const ry2 = r.y + r.h + pad;
+      if (Math.abs(ay - by) < 0.5) {
+        return ay > ry1 && ay < ry2 && maxX > rx1 && minX < rx2;
+      }
+      if (Math.abs(ax - bx) < 0.5) {
+        return ax > rx1 && ax < rx2 && maxY > ry1 && minY < ry2;
+      }
+      return false;
+    },
+
+    _rutaCruzaObstaculos(puntos, ignorarIds) {
+      const obstaculos = [];
+      for (const c of this.modelo.clases || []) {
+        if (ignorarIds.has(c.id)) continue;
+        const r = this._rectClase(c);
+        for (let i = 0; i < puntos.length - 1; i++) {
+          if (this._segmentoCruzaRect(puntos[i][0], puntos[i][1], puntos[i + 1][0], puntos[i + 1][1], r)) {
+            obstaculos.push(r);
+            break;
+          }
+        }
+      }
+      return obstaculos;
+    },
+
+    _esVertical(r1, r2) {
+      if (r2.y >= r1.y + r1.h + 18 || r1.y >= r2.y + r2.h + 18) return true;
+      if (r2.x >= r1.x + r1.w + 18 || r1.x >= r2.x + r2.w + 18) return false;
+      const dx = (r2.x + r2.w / 2) - (r1.x + r1.w / 2);
+      const dy = (r2.y + r2.h / 2) - (r1.y + r1.h / 2);
+      return Math.abs(dy) > Math.abs(dx);
+    },
+
+    _offsetPuertoLado(r, claseId, lado) {
+      const hermanos = (this.modelo.relaciones || []).filter((rel) => {
+        if (rel.origen_id === rel.destino_id) return false;
+        if (rel.origen_id !== claseId && rel.destino_id !== claseId) return false;
+        const otroId = rel.origen_id === claseId ? rel.destino_id : rel.origen_id;
+        const c1 = this.modelo.clases.find((c) => c.id === claseId);
+        const c2 = this.modelo.clases.find((c) => c.id === otroId);
+        if (!c1 || !c2) return false;
+        const r1 = this._rectClase(c1);
+        const r2 = this._rectClase(c2);
+        const dx = (r2.x + r2.w / 2) - (r1.x + r1.w / 2);
+        const dy = (r2.y + r2.h / 2) - (r1.y + r1.h / 2);
+        const l = this._esVertical(r1, r2) ? (dy >= 0 ? 'S' : 'N') : (dx >= 0 ? 'E' : 'O');
+        return l === lado;
+      });
+      if (hermanos.length <= 1) return 0;
+      const coordOtro = (rel) => {
+        const otroId = rel.origen_id === claseId ? rel.destino_id : rel.origen_id;
+        const otro = this.modelo.clases.find((c) => c.id === otroId);
+        if (!otro) return 0;
+        const ro = this._rectClase(otro);
+        return (lado === 'N' || lado === 'S') ? (ro.x + ro.w / 2) : (ro.y + ro.h / 2);
+      };
+      hermanos.sort((a, b) => coordOtro(a) - coordOtro(b) || String(a.id).localeCompare(String(b.id)));
+      const idx = hermanos.findIndex((x) => x.id === r.id);
+      if (idx < 0) return 0;
+      const paso = Math.min(26, 96 / Math.max(1, hermanos.length - 1));
+      return (idx - (hermanos.length - 1) / 2) * paso;
+    },
+
     geomRel(r) {
       const o = this.modelo.clases.find((c) => c.id === r.origen_id);
       const d = this.modelo.clases.find((c) => c.id === r.destino_id);
       if (!o || !d) {
-        return { path: '', x1: 0, y1: 0, x2: 0, y2: 0, mx: 0, my: 0, ox: 0, oy: 0, dx: 0, dy: 0, rox: 0, roy: 0, rdx: 0, rdy: 0 };
+        return {
+          path: '', x1: 0, y1: 0, x2: 0, y2: 0, mx: 0, my: 0,
+          ox: 0, oy: 0, dx: 0, dy: 0, rox: 0, roy: 0, rdx: 0, rdy: 0,
+          oxAnchor: 'start', dxAnchor: 'start',
+        };
       }
-      const ro = { ...this.posicionVisual(o), w: this.anchoVisual(o), h: this.altoClase(o) };
-      const rd = { ...this.posicionVisual(d), w: this.anchoVisual(d), h: this.altoClase(d) };
+      const ro = this._rectClase(o);
+      const rd = this._rectClase(d);
 
       // Auto-relación (reflexiva): bucle ortogonal limpio en esquina superior derecha
       if (o.id === d.id) {
@@ -561,10 +694,10 @@ document.addEventListener('alpine:init', () => {
           path: `M ${x1} ${y1} L ${extX} ${y1} L ${extX} ${extY} L ${x2} ${extY} L ${x2} ${y2}`,
           x1, y1, x2, y2,
           mx: extX, my: extY - 6,
-          ox: x1 + 14, oy: y1 - 6,
-          dx: x2 - 8, dy: y2 - 12,
-          rox: x1 + 14, roy: y1 + 14,
-          rdx: x2 - 22, rdy: y2 - 24,
+          ox: x1 + 10, oy: y1 - 6, oxAnchor: 'start',
+          dx: x2 - 8, dy: y2 - 12, dxAnchor: 'end',
+          rox: x1 + 10, roy: y1 + 14,
+          rdx: x2 - 8, rdy: y2 - 24,
         };
       }
 
@@ -586,49 +719,104 @@ document.addEventListener('alpine:init', () => {
         const y1 = p1.y + ny;
         const x2 = p2.x + nx;
         const y2 = p2.y + ny;
+        const izqADer = x2 >= x1;
         return {
           path: `M ${x1} ${y1} L ${x2} ${y2}`,
           x1, y1, x2, y2,
           mx: (x1 + x2) / 2, my: (y1 + y2) / 2,
-          ox: x1 + (x2 - x1) * 0.14, oy: y1 + (y2 - y1) * 0.14,
-          dx: x1 + (x2 - x1) * 0.86, dy: y1 + (y2 - y1) * 0.86,
+          ox: x1 + (x2 - x1) * 0.14, oy: y1 + (y2 - y1) * 0.14 - 6, oxAnchor: izqADer ? 'start' : 'end',
+          dx: x1 + (x2 - x1) * 0.86, dy: y1 + (y2 - y1) * 0.86 - 6, dxAnchor: izqADer ? 'end' : 'start',
           rox: x1 + (x2 - x1) * 0.14, roy: y1 + (y2 - y1) * 0.14 + 14,
           rdx: x1 + (x2 - x1) * 0.86, rdy: y1 + (y2 - y1) * 0.86 + 14,
         };
       }
 
-      // Enrutamiento ortogonal estilo draw.io con puertos N/S/E/O
-      let x1, y1, x2, y2, path, mx, my, ox, oy, dx, dy;
-      const horizontal = adx >= ady;
+      // Enrutamiento ortogonal estilo draw.io con puertos distribuidos y esquiva de obstáculos
+      const ignorar = new Set([o.id, d.id]);
+      let x1, y1, x2, y2, path, mx, my, ox, oy, dx, dy, oxAnchor = 'start', dxAnchor = 'start';
+      const horizontal = !this._esVertical(ro, rd);
+
       if (horizontal) {
         const izqADer = dcx >= ocx;
+        const ladoO = izqADer ? 'E' : 'O';
+        const ladoD = izqADer ? 'O' : 'E';
+        const offO = off || this._offsetPuertoLado(r, o.id, ladoO);
+        const offD = off || this._offsetPuertoLado(r, d.id, ladoD);
         x1 = izqADer ? ro.x + ro.w : ro.x;
         x2 = izqADer ? rd.x : rd.x + rd.w;
-        y1 = Math.max(ro.y + 14, Math.min(ro.y + ro.h - 14, ocy + off));
-        y2 = Math.max(rd.y + 14, Math.min(rd.y + rd.h - 14, dcy + off));
+        y1 = Math.max(ro.y + 18, Math.min(ro.y + ro.h - 18, ocy + offO));
+        y2 = Math.max(rd.y + 18, Math.min(rd.y + rd.h - 18, dcy + offD));
         const midX = (x1 + x2) / 2 + off * 0.35;
-        path = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
-        mx = midX;
-        my = (y1 + y2) / 2;
-        const dir = izqADer ? 1 : -1;
-        ox = x1 + dir * 20; oy = y1 - 7;
-        dx = x2 - dir * 22; dy = y2 - 7;
+        const ptsBase = [[x1, y1], [midX, y1], [midX, y2], [x2, y2]];
+        const obs = this._rutaCruzaObstaculos(ptsBase, ignorar);
+
+        if (obs.length > 0) {
+          // Rodea limpiamente por arriba o abajo del obstáculo usando puertos N/S para evitar cruzar cajas
+          const topObs = Math.min(ro.y, rd.y, ...obs.map((b) => b.y));
+          const botObs = Math.max(ro.y + ro.h, rd.y + rd.h, ...obs.map((b) => b.y + b.h));
+          const corrArriba = topObs - 34;
+          const corrAbajo = botObs + 34;
+          const usarArriba = Math.abs(ocy - corrArriba) + Math.abs(dcy - corrArriba) <= Math.abs(ocy - corrAbajo) + Math.abs(dcy - corrAbajo);
+          const corrY = usarArriba ? corrArriba : corrAbajo;
+          x1 = ocx;
+          y1 = usarArriba ? ro.y : ro.y + ro.h;
+          x2 = dcx;
+          y2 = usarArriba ? rd.y : rd.y + rd.h;
+          path = `M ${x1} ${y1} L ${x1} ${corrY} L ${x2} ${corrY} L ${x2} ${y2}`;
+          mx = (x1 + x2) / 2;
+          my = corrY;
+          ox = x1 + 9; oy = usarArriba ? y1 - 8 : y1 + 16; oxAnchor = 'start';
+          dx = x2 + 9; dy = usarArriba ? y2 - 8 : y2 + 16; dxAnchor = 'start';
+        } else {
+          path = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+          mx = midX;
+          my = (y1 + y2) / 2;
+          const dir = izqADer ? 1 : -1;
+          ox = x1 + dir * 10; oy = y1 - 7; oxAnchor = izqADer ? 'start' : 'end';
+          dx = x2 - dir * 10; dy = y2 - 7; dxAnchor = izqADer ? 'end' : 'start';
+        }
       } else {
         const arribaAbajo = dcy >= ocy;
+        const ladoO = arribaAbajo ? 'S' : 'N';
+        const ladoD = arribaAbajo ? 'N' : 'S';
+        const offO = off || this._offsetPuertoLado(r, o.id, ladoO);
+        const offD = off || this._offsetPuertoLado(r, d.id, ladoD);
         y1 = arribaAbajo ? ro.y + ro.h : ro.y;
         y2 = arribaAbajo ? rd.y : rd.y + rd.h;
-        x1 = Math.max(ro.x + 18, Math.min(ro.x + ro.w - 18, ocx + off));
-        x2 = Math.max(rd.x + 18, Math.min(rd.x + rd.w - 18, dcx + off));
+        x1 = Math.max(ro.x + 22, Math.min(ro.x + ro.w - 22, ocx + offO));
+        x2 = Math.max(rd.x + 22, Math.min(rd.x + rd.w - 22, dcx + offD));
         const midY = (y1 + y2) / 2 + off * 0.35;
-        path = `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
-        mx = (x1 + x2) / 2;
-        my = midY;
-        const dir = arribaAbajo ? 1 : -1;
-        ox = x1 + 12; oy = y1 + dir * 16;
-        dx = x2 + 12; dy = y2 - dir * 10;
+        const ptsBase = [[x1, y1], [x1, midY], [x2, midY], [x2, y2]];
+        const obs = this._rutaCruzaObstaculos(ptsBase, ignorar);
+
+        if (obs.length > 0) {
+          const izqObs = Math.min(ro.x, rd.x, ...obs.map((b) => b.x));
+          const derObs = Math.max(ro.x + ro.w, rd.x + rd.w, ...obs.map((b) => b.x + b.w));
+          const corrIzq = izqObs - 36;
+          const corrDer = derObs + 36;
+          const usarIzq = Math.abs(ocx - corrIzq) + Math.abs(dcx - corrIzq) <= Math.abs(ocx - corrDer) + Math.abs(dcx - corrDer);
+          const corrX = usarIzq ? corrIzq : corrDer;
+          x1 = usarIzq ? ro.x : ro.x + ro.w;
+          y1 = ocy;
+          x2 = usarIzq ? rd.x : rd.x + rd.w;
+          y2 = dcy;
+          path = `M ${x1} ${y1} L ${corrX} ${y1} L ${corrX} ${y2} L ${x2} ${y2}`;
+          mx = corrX;
+          my = (y1 + y2) / 2;
+          const dir = usarIzq ? -1 : 1;
+          ox = x1 + dir * 10; oy = y1 - 7; oxAnchor = usarIzq ? 'end' : 'start';
+          dx = x2 + dir * 10; dy = y2 - 7; dxAnchor = usarIzq ? 'end' : 'start';
+        } else {
+          path = `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+          mx = (x1 + x2) / 2;
+          my = midY;
+          const dir = arribaAbajo ? 1 : -1;
+          ox = x1 + 9; oy = y1 + (dir > 0 ? 16 : -8); oxAnchor = 'start';
+          dx = x2 + 9; dy = y2 + (dir > 0 ? -8 : 16); dxAnchor = 'start';
+        }
       }
       return {
-        path, x1, y1, x2, y2, mx, my, ox, oy, dx, dy,
+        path, x1, y1, x2, y2, mx, my, ox, oy, dx, dy, oxAnchor, dxAnchor,
         rox: ox, roy: oy + 14,
         rdx: dx, rdy: dy + 14,
       };
@@ -679,7 +867,6 @@ document.addEventListener('alpine:init', () => {
       void this.arrastrando;
       void this.redimensionando;
       const borrador = this.conexionBorrador;
-      const cursores = Object.values(this.cursoresRemotos || {});
 
       const frag = document.createDocumentFragment();
 
@@ -745,24 +932,24 @@ document.addEventListener('alpine:init', () => {
 
         if (r.multiplicidad_origen) {
           grupo.appendChild(crear('text', {
-            x: g.ox, y: g.oy, 'font-size': 11, 'font-weight': 700,
+            x: g.ox, y: g.oy, 'text-anchor': g.oxAnchor || 'start', 'font-size': 11, 'font-weight': 700,
             'font-family': 'var(--fuente-mono)', fill: 'var(--color-primario-hover)',
           }, r.multiplicidad_origen));
         }
         if (r.multiplicidad_destino) {
           grupo.appendChild(crear('text', {
-            x: g.dx, y: g.dy, 'font-size': 11, 'font-weight': 700,
+            x: g.dx, y: g.dy, 'text-anchor': g.dxAnchor || 'start', 'font-size': 11, 'font-weight': 700,
             'font-family': 'var(--fuente-mono)', fill: 'var(--color-primario-hover)',
           }, r.multiplicidad_destino));
         }
         if (r.rol_origen) {
           grupo.appendChild(crear('text', {
-            x: g.rox, y: g.roy, 'font-size': 10, 'font-style': 'italic', fill: 'var(--color-texto-suave)',
+            x: g.rox, y: g.roy, 'text-anchor': g.oxAnchor || 'start', 'font-size': 10, 'font-style': 'italic', fill: 'var(--color-texto-suave)',
           }, `+${r.rol_origen}`));
         }
         if (r.rol_destino) {
           grupo.appendChild(crear('text', {
-            x: g.rdx, y: g.rdy, 'font-size': 10, 'font-style': 'italic', fill: 'var(--color-texto-suave)',
+            x: g.rdx, y: g.rdy, 'text-anchor': g.dxAnchor || 'start', 'font-size': 10, 'font-style': 'italic', fill: 'var(--color-texto-suave)',
           }, `+${r.rol_destino}`));
         }
 
@@ -790,16 +977,6 @@ document.addEventListener('alpine:init', () => {
           'marker-end': 'url(#m-flecha-sel)', style: 'pointer-events:none;',
         }));
       }
-
-      cursores.forEach((cur) => {
-        const cg = crear('g', { transform: `translate(${cur.x},${cur.y})`, style: 'pointer-events:none;' });
-        cg.appendChild(crear('circle', { cx: 0, cy: 0, r: 4.5, fill: 'var(--color-acento)' }));
-        cg.appendChild(crear('rect', { x: 7, y: -8, width: 92, height: 17, rx: 8, fill: 'var(--color-acento)' }));
-        cg.appendChild(crear('text', {
-          x: 12, y: 4, 'font-size': 10, 'font-weight': 700, fill: '#02140d',
-        }, String(cur.nombre || '').slice(0, 12)));
-        frag.appendChild(cg);
-      });
 
       capa.replaceChildren(frag);
     },
@@ -1080,30 +1257,175 @@ document.addEventListener('alpine:init', () => {
 
     autoOrdenar() {
       if (!this.puedeEditar || !this.modelo.clases.length) return;
-      if (this.modelo.clases.some(c => !this.puedeEditarElemento(c.id))) {
+      if (this.modelo.clases.some((c) => !this.puedeEditarElemento(c.id))) {
         window.mostrarToast('warning', 'Hay clases bloqueadas. Espera a que se liberen para reorganizar.');
         return;
       }
-      const padres = new Set(this.modelo.relaciones.filter(r => ['herencia','realizacion'].includes(r.tipo)).map(r => r.destino_id));
-      const ordenadas = [...this.modelo.clases].sort((a,b) =>
-        (padres.has(a.id) ? 0 : 1) - (padres.has(b.id) ? 0 : 1) || a.nombre.localeCompare(b.nombre));
-      const cols = Math.max(1, Math.ceil(Math.sqrt(ordenadas.length)));
-      const columnas = Array(cols).fill(0);
-      const filas = [];
-      ordenadas.forEach((c,i) => {
-        columnas[i % cols] = Math.max(columnas[i % cols], c.ancho || 230);
-        const fila = Math.floor(i / cols);
-        filas[fila] = Math.max(filas[fila] || 0, this.altoClase(c));
+
+      // Algoritmo topológico jerárquico (BFS por grado/herencia + baricentro por nivel) para evitar cruces.
+      const clases = this.modelo.clases;
+      const porId = new Map(clases.map((c) => [c.id, c]));
+      const dirigidos = new Map(clases.map((c) => [c.id, []]));
+      const entradaDir = new Map(clases.map((c) => [c.id, 0]));
+      const noDirigidos = new Map(clases.map((c) => [c.id, []]));
+      const gradoTotal = new Map(clases.map((c) => [c.id, 0]));
+
+      for (const r of this.modelo.relaciones || []) {
+        if (!porId.has(r.origen_id) || !porId.has(r.destino_id) || r.origen_id === r.destino_id) continue;
+        gradoTotal.set(r.origen_id, gradoTotal.get(r.origen_id) + 1);
+        gradoTotal.set(r.destino_id, gradoTotal.get(r.destino_id) + 1);
+        if (r.tipo === 'herencia' || r.tipo === 'realizacion') {
+          if (!dirigidos.get(r.destino_id).includes(r.origen_id)) {
+            dirigidos.get(r.destino_id).push(r.origen_id);
+            entradaDir.set(r.origen_id, entradaDir.get(r.origen_id) + 1);
+          }
+        } else if (['composicion', 'agregacion', 'dirigida', 'dependencia'].includes(r.tipo)) {
+          if (!dirigidos.get(r.origen_id).includes(r.destino_id)) {
+            dirigidos.get(r.origen_id).push(r.destino_id);
+            entradaDir.set(r.destino_id, entradaDir.get(r.destino_id) + 1);
+          }
+        } else {
+          if (!noDirigidos.get(r.origen_id).includes(r.destino_id)) noDirigidos.get(r.origen_id).push(r.destino_id);
+          if (!noDirigidos.get(r.destino_id).includes(r.origen_id)) noDirigidos.get(r.destino_id).push(r.origen_id);
+        }
+      }
+
+      const niveles = new Map();
+      const padres = new Map(clases.map((c) => [c.id, []]));
+      const conectadas = clases.filter((c) => gradoTotal.get(c.id) > 0);
+      const aisladas = clases.filter((c) => gradoTotal.get(c.id) === 0).sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+      const candidatas = [...conectadas].sort((a, b) => {
+        const ra = entradaDir.get(a.id) === 0 && dirigidos.get(a.id).length > 0 ? 0 : 1;
+        const rb = entradaDir.get(b.id) === 0 && dirigidos.get(b.id).length > 0 ? 0 : 1;
+        return ra - rb || gradoTotal.get(b.id) - gradoTotal.get(a.id) || (a.y - b.y) || a.nombre.localeCompare(b.nombre);
       });
-      const posiciones = ordenadas.map((c,i) => ({
-        c,
-        x: 80 + columnas.slice(0,i%cols).reduce((a,b) => a+b+100,0),
-        y: 60 + filas.slice(0,Math.floor(i/cols)).reduce((a,b) => a+b+100,0),
-      }));
-      if (posiciones.some(p => p.c.x !== p.x || p.c.y !== p.y)) {
+
+      // Separar componentes conexas para ubicar cada flujo limpio sin entrelazar componentes independientes.
+      const componentes = [];
+      for (const sem of candidatas) {
+        if (niveles.has(sem.id)) continue;
+        const comp = [];
+        niveles.set(sem.id, 0);
+        const cola = [sem.id];
+        while (cola.length) {
+          const id = cola.shift();
+          comp.push(porId.get(id));
+          const niv = niveles.get(id);
+          const vecs = [...dirigidos.get(id), ...noDirigidos.get(id).filter((v) => !dirigidos.get(id).includes(v))];
+          for (const v of vecs) {
+            if (!niveles.has(v)) {
+              niveles.set(v, niv + 1);
+              padres.get(v).push(id);
+              cola.push(v);
+            } else if (niveles.get(v) === niv + 1 && !padres.get(v).includes(id)) {
+              padres.get(v).push(id);
+            }
+          }
+        }
+        componentes.push(comp);
+      }
+
+      const sepX = 110;
+      const sepY = 105;
+      const posiciones = new Map();
+      let baseCompX = 80;
+      let maxYGlobal = 70;
+
+      for (const comp of componentes) {
+        const porNivel = new Map();
+        for (const c of comp) {
+          const n = niveles.get(c.id) || 0;
+          if (!porNivel.has(n)) porNivel.set(n, []);
+          porNivel.get(n).push(c);
+        }
+        const clavesNivel = [...porNivel.keys()].sort((a, b) => a - b);
+        const centroX = new Map();
+        const filasOrdenadas = new Map();
+        const anchosFila = new Map();
+
+        for (const n of clavesNivel) {
+          const fila = [...porNivel.get(n)];
+          if (n === 0) {
+            fila.sort((a, b) => gradoTotal.get(b.id) - gradoTotal.get(a.id) || (a.x - b.x) || a.nombre.localeCompare(b.nombre));
+          } else {
+            const bary = (c) => {
+              const ps = padres.get(c.id).filter((pid) => centroX.has(pid));
+              if (!ps.length) return c.x || 0;
+              return ps.reduce((s, pid) => s + centroX.get(pid), 0) / ps.length;
+            };
+            fila.sort((a, b) => bary(a) - bary(b) || (a.x - b.x) || a.nombre.localeCompare(b.nombre));
+          }
+          filasOrdenadas.set(n, fila);
+          const anchoFila = fila.reduce((s, c) => s + this.anchoVisual(c), 0) + sepX * Math.max(0, fila.length - 1);
+          anchosFila.set(n, anchoFila);
+          let cxTmp = 0;
+          for (const c of fila) {
+            const w = this.anchoVisual(c);
+            centroX.set(c.id, cxTmp + w / 2);
+            cxTmp += w + sepX;
+          }
+        }
+
+        const anchoComp = Math.max(...anchosFila.values(), 260);
+        let cursorY = 70;
+        for (const n of clavesNivel) {
+          const fila = filasOrdenadas.get(n);
+          const altoFila = Math.max(...fila.map((c) => this.altoClase(c)), 120);
+          const todosConPadreUnico = n > 0 && fila.every((c) => padres.get(c.id).length === 1 && centroX.has(padres.get(c.id)[0]));
+
+          if (todosConPadreUnico && fila.length < (filasOrdenadas.get(n - 1)?.length || 0)) {
+            const items = fila.map((c) => {
+              const w = this.anchoVisual(c);
+              const px = centroX.get(padres.get(c.id)[0]);
+              return { c, x: Math.round(px - w / 2), w };
+            }).sort((a, b) => a.x - b.x);
+            for (let i = 1; i < items.length; i++) {
+              const minReq = items[i - 1].x + items[i - 1].w + sepX;
+              if (items[i].x < minReq) items[i].x = minReq;
+            }
+            for (const it of items) {
+              const xf = Math.max(baseCompX, it.x);
+              posiciones.set(it.c.id, { x: xf, y: Math.round(cursorY) });
+              centroX.set(it.c.id, xf + it.w / 2);
+            }
+          } else {
+            let cursorX = baseCompX + Math.max(0, (anchoComp - anchosFila.get(n)) / 2);
+            for (const c of fila) {
+              const w = this.anchoVisual(c);
+              const xf = Math.round(cursorX);
+              posiciones.set(c.id, { x: xf, y: Math.round(cursorY) });
+              centroX.set(c.id, xf + w / 2);
+              cursorX += w + sepX;
+            }
+          }
+          cursorY += altoFila + sepY;
+          maxYGlobal = Math.max(maxYGlobal, cursorY);
+        }
+        baseCompX += anchoComp + 160;
+      }
+
+      // Clases aisladas en una fila ordenada debajo de las componentes conectadas
+      if (aisladas.length) {
+        let ax = 80;
+        const ay = Math.round(componentes.length ? maxYGlobal + 20 : 70);
+        for (const c of aisladas) {
+          posiciones.set(c.id, { x: Math.round(ax), y: ay });
+          ax += this.anchoVisual(c) + sepX;
+        }
+      }
+
+      const cambio = clases.some((c) => {
+        const p = posiciones.get(c.id);
+        return p && (c.x !== p.x || c.y !== p.y);
+      });
+      if (cambio) {
         this._registrarHistorial();
-        posiciones.forEach(p => {p.c.x = p.x; p.c.y = p.y;});
-        this.programarGuardado('Reorganizó automáticamente el lienzo');
+        clases.forEach((c) => {
+          const p = posiciones.get(c.id);
+          if (p) { c.x = p.x; c.y = p.y; }
+        });
+        this.programarGuardado('Reorganizó el flujo del lienzo sin cruces');
       }
       this.ajustarVista();
     },
@@ -1302,8 +1624,9 @@ document.addEventListener('alpine:init', () => {
     },
 
     _iniciarGesto(e) {
-      if (this.punteroActivo !== null || (e.button !== 0 && e.button !== 1)) return false;
-      if (e.button === 1) e.preventDefault?.();
+      if (this.edicionInline) return false;
+      if (this.punteroActivo !== null || (e.button !== 0 && e.button !== 1 && e.button !== 2)) return false;
+      if (e.button === 1 || e.button === 2) e.preventDefault?.();
       this.punteroActivo = e.pointerId ?? 1;
       return true;
     },
@@ -1313,7 +1636,212 @@ document.addEventListener('alpine:init', () => {
     },
 
     _quierePan(e) {
-      return this.herramienta === 'mano' || this.espacioPulsado || e.button === 1;
+      return this.herramienta === 'mano' || this.espacioPulsado || e.button === 1 || e.button === 2;
+    },
+
+    // --- Edición directa inline sobre la tarjeta UML (estilo StarUML / Enterprise Architect) ---
+    _normalizarIdInline(crudo, pascal = false) {
+      const sinTildes = String(crudo || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+      const partes = sinTildes.replace(/[^A-Za-z0-9_]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      if (!partes.length) return '';
+      const unido = partes.map((w, idx) => (idx === 0 && !pascal ? w[0].toLowerCase() + w.slice(1) : w[0].toUpperCase() + w.slice(1))).join('');
+      return /^[0-9]/.test(unido) ? `_${unido}` : unido;
+    },
+
+    _normalizarTipoInline(crudo, defecto = 'String') {
+      const limpio = String(crudo || '').trim();
+      if (!limpio) return defecto;
+      const mapa = {
+        str: 'String', string: 'String', text: 'Text', char: 'Character',
+        int: 'Integer', integer: 'Integer', short: 'Short', long: 'Long',
+        double: 'Double', float: 'Float', num: 'Double', number: 'Double',
+        dec: 'BigDecimal', decimal: 'BigDecimal', bigdecimal: 'BigDecimal', money: 'BigDecimal',
+        bool: 'Boolean', boolean: 'Boolean',
+        date: 'LocalDate', localdate: 'LocalDate',
+        time: 'LocalTime', localtime: 'LocalTime',
+        datetime: 'LocalDateTime', localdatetime: 'LocalDateTime',
+        uuid: 'UUID', void: 'void',
+      };
+      return mapa[limpio.toLowerCase()] || limpio;
+    },
+
+    esEditandoInline(tipo, claseId, itemId = null) {
+      const ed = this.edicionInline;
+      if (!ed || ed.tipo !== tipo || ed.claseId !== claseId) return false;
+      return itemId === null ? ed.itemId === null : String(ed.itemId) === String(itemId);
+    },
+
+    iniciarEdicionInline(tipo, clase, item = null) {
+      if (!clase || !this.puedeEditarElemento(clase.id) || this.herramienta === 'mano' || this.espacioPulsado) return;
+      this.seleccionarElemento('clase', clase.id);
+      let valor = '';
+      let itemId = null;
+      if (tipo === 'nombre') {
+        valor = clase.nombre || '';
+      } else if (tipo === 'atributo' && item) {
+        itemId = item.id;
+        valor = `${item.visibilidad || '-'} ${item.nombre}: ${item.tipo || 'String'}${item.es_clave_primaria ? ' PK' : ''}`;
+      } else if (tipo === 'metodo' && item) {
+        itemId = item.id;
+        const ps = (item.parametros || []).map((p) => `${p.nombre}: ${p.tipo}`).join(', ');
+        valor = `${item.visibilidad || '+'} ${item.nombre}(${ps}): ${item.tipo_retorno || 'void'}`;
+      } else if (tipo === 'enum' && item !== null) {
+        itemId = item;
+        valor = (clase.valores_enum || [])[item] || '';
+      }
+      this.edicionInline = { tipo, claseId: clase.id, itemId, valor, esNuevo: false };
+      this.$nextTick(() => {
+        const input = document.querySelector('.uml-inline-input');
+        if (input) { input.focus(); input.select(); }
+      });
+    },
+
+    agregarInlineRapido(tipo, clase) {
+      if (!clase || !this.puedeEditarElemento(clase.id)) return;
+      this.seleccionarElemento('clase', clase.id);
+      const valorDefecto = tipo === 'atributo'
+        ? '- nuevoCampo: String'
+        : (tipo === 'metodo' ? '+ operar(): void' : 'NUEVO_VALOR');
+      this.edicionInline = { tipo, claseId: clase.id, itemId: '__nuevo__', valor: valorDefecto, esNuevo: true };
+      this.$nextTick(() => {
+        const input = document.querySelector('.uml-inline-input');
+        if (input) { input.focus(); input.select(); }
+      });
+    },
+
+    cancelarEdicionInline() {
+      this.edicionInline = null;
+    },
+
+    confirmarEdicionInline(continuar = false) {
+      const ed = this.edicionInline;
+      if (!ed) return;
+      const clase = this.modelo.clases.find((c) => c.id === ed.claseId);
+      const texto = String(ed.valor || '').trim();
+      this.edicionInline = null;
+      if (!clase || !this.puedeEditarElemento(clase.id)) return;
+      if (!texto) {
+        // Si era nuevo y quedó vacío, no agrega nada.
+        return;
+      }
+
+      if (ed.tipo === 'nombre') {
+        const nuevoNombre = this._normalizarIdInline(texto, true);
+        if (!nuevoNombre) return;
+        if (this.modelo.clases.some((c) => c.id !== clase.id && c.nombre.toLowerCase() === nuevoNombre.toLowerCase())) {
+          window.mostrarToast('warning', `Ya existe una clase llamada «${nuevoNombre}».`);
+          return;
+        }
+        if (nuevoNombre !== clase.nombre) {
+          this._registrarHistorial();
+          clase.nombre = nuevoNombre;
+          this.programarGuardado(`Renombró clase a ${nuevoNombre}`, clase.id);
+        }
+        return;
+      }
+
+      if (ed.tipo === 'enum') {
+        const limpio = this._normalizarIdInline(texto, true).toUpperCase();
+        if (!limpio) return;
+        clase.valores_enum ||= [];
+        if (ed.esNuevo) {
+          if (clase.valores_enum.includes(limpio)) {
+            window.mostrarToast('warning', `El valor «${limpio}» ya existe en ${clase.nombre}.`);
+            return;
+          }
+          this._registrarHistorial();
+          clase.valores_enum.push(limpio);
+          this.programarGuardado(`Agregó valor ${limpio} a ${clase.nombre}`, clase.id);
+          if (continuar) this.agregarInlineRapido('enum', clase);
+        } else {
+          const idx = Number(ed.itemId);
+          if (idx >= 0 && idx < clase.valores_enum.length && clase.valores_enum[idx] !== limpio) {
+            this._registrarHistorial();
+            clase.valores_enum[idx] = limpio;
+            this.programarGuardado(`Editó valor enum en ${clase.nombre}`, clase.id);
+          }
+        }
+        return;
+      }
+
+      if (ed.tipo === 'atributo') {
+        const esPk = /(?:«?pk»?)\s*$/i.test(texto);
+        const sinPk = texto.replace(/\s*(?:«?pk»?)\s*$/i, '').trim();
+        const m = sinPk.match(/^([+\-#~])?\s*([^:]+?)(?:\s*:\s*(.+))?$/);
+        if (!m) return;
+        const vis = m[1] || '-';
+        const nombre = this._normalizarIdInline(m[2], false);
+        const tipo = this._normalizarTipoInline(m[3], 'String');
+        if (!nombre) return;
+        clase.atributos ||= [];
+        if (ed.esNuevo) {
+          if (clase.atributos.some((a) => a.nombre.toLowerCase() === nombre.toLowerCase())) {
+            window.mostrarToast('warning', `El atributo «${nombre}» ya existe en ${clase.nombre}.`);
+            return;
+          }
+          this._registrarHistorial();
+          clase.atributos.push({
+            id: 'atr_' + Math.random().toString(36).slice(2, 9),
+            nombre, tipo, visibilidad: vis,
+            es_clave_primaria: esPk, es_estatico: false, requerido: false,
+          });
+          this.programarGuardado(`Agregó atributo ${nombre} a ${clase.nombre}`, clase.id);
+          if (continuar) this.agregarInlineRapido('atributo', clase);
+        } else {
+          const atr = clase.atributos.find((a) => a.id === ed.itemId);
+          if (!atr) return;
+          if (clase.atributos.some((a) => a.id !== atr.id && a.nombre.toLowerCase() === nombre.toLowerCase())) {
+            window.mostrarToast('warning', `El atributo «${nombre}» ya existe en ${clase.nombre}.`);
+            return;
+          }
+          if (atr.nombre !== nombre || atr.tipo !== tipo || atr.visibilidad !== vis || Boolean(atr.es_clave_primaria) !== esPk) {
+            this._registrarHistorial();
+            atr.visibilidad = vis;
+            atr.nombre = nombre;
+            atr.tipo = tipo;
+            atr.es_clave_primaria = esPk;
+            this.programarGuardado(`Editó atributo ${nombre} en ${clase.nombre}`, clase.id);
+          }
+        }
+        return;
+      }
+
+      if (ed.tipo === 'metodo') {
+        const m = texto.match(/^([+\-#~])?\s*([^(:\s]+)\s*(?:\(([^)]*)\))?(?:\s*:\s*(.+))?$/);
+        if (!m) return;
+        const vis = m[1] || '+';
+        const nombre = this._normalizarIdInline(m[2], false);
+        if (!nombre) return;
+        const retorno = this._normalizarTipoInline(m[4], 'void');
+        const parametros = (m[3] || '').split(',').map((s) => s.trim()).filter(Boolean).map((seg, idx) => {
+          const partes = seg.split(':').map((x) => x.trim());
+          return {
+            nombre: this._normalizarIdInline(partes[0] || `param${idx + 1}`, false) || `param${idx + 1}`,
+            tipo: this._normalizarTipoInline(partes[1], 'String'),
+            requerido: true,
+          };
+        });
+        clase.metodos ||= [];
+        if (ed.esNuevo) {
+          this._registrarHistorial();
+          clase.metodos.push({
+            id: 'met_' + Math.random().toString(36).slice(2, 9),
+            nombre, tipo_retorno: retorno, visibilidad: vis,
+            es_estatico: false, es_abstracto: false, parametros, especificacion: null,
+          });
+          this.programarGuardado(`Agregó método ${nombre}() a ${clase.nombre}`, clase.id);
+          if (continuar) this.agregarInlineRapido('metodo', clase);
+        } else {
+          const met = clase.metodos.find((x) => x.id === ed.itemId);
+          if (!met) return;
+          this._registrarHistorial();
+          met.visibilidad = vis;
+          met.nombre = nombre;
+          met.tipo_retorno = retorno;
+          met.parametros = parametros;
+          this.programarGuardado(`Editó método ${nombre}() en ${clase.nombre}`, clase.id);
+        }
+      }
     },
 
     iniciarConexionPuerto(e, clase, puerto) {
@@ -1464,7 +1992,7 @@ document.addEventListener('alpine:init', () => {
         return;
       }
       const ahora = Date.now();
-      if (this.wsConectado && this.$refs?.zonaLienzo?.contains(e.target) && ahora - this._timerCursor > 120) {
+      if (this.wsConectado && this.$refs?.zonaLienzo?.contains(e.target) && ahora - this._timerCursor > 70) {
         this._timerCursor = ahora;
         const p = this._coordsLienzo(e);
         this.enviarWs({tipo: 'CURSOR', x: Math.round(p.x), y: Math.round(p.y)});
@@ -1591,6 +2119,11 @@ document.addEventListener('alpine:init', () => {
       }
       if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'A') {
         e.preventDefault(); this.espacioPulsado = true; return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && tag !== 'BUTTON' && tag !== 'A') {
+        const kl = e.key.toLowerCase();
+        if (kl === 'v') { this.seleccionarHerramienta('seleccionar'); return; }
+        if (kl === 'h') { this.seleccionarHerramienta('mano'); return; }
       }
       if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase();
@@ -1808,27 +2341,61 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    async abrirPreviewXmi() {
+    async abrirPreviewXmi(formato = '1.1') {
+      const claveTab = formato === '2.1' ? 'xmi21' : 'xmi11';
       this.modalXmiAbierto = true;
+      this.previewXmiCache = {};
+      await this.cambiarTabXmi(claveTab);
+    },
+
+    async cambiarTabXmi(claveTab) {
+      this.tabXmi = claveTab;
+      if (claveTab === 'json') return;
+      const formato = claveTab === 'xmi21' ? '2.1' : '1.1';
+      if (this.previewXmiCache[formato]) {
+        this.previewXmi = this.previewXmiCache[formato];
+        this.xmiListo = true;
+        return;
+      }
       this.xmiListo = false;
-      this.previewXmi = 'Generando XMI 1.1 compatible con Enterprise Architect…';
+      this.previewXmi = `Generando XMI ${formato} compatible con Enterprise Architect…`;
       try {
         await this.asegurarModeloGuardado();
-        const res = await fetch(this.rutasApi.urlXmiPreview, {cache: 'no-store', headers: {'Accept': 'application/json'}});
+        const baseUrl = this.rutasApi.urlXmiPreview;
+        const urlPreview = formato === '2.1' ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}formato=2.1` : baseUrl;
+        const res = await fetch(urlPreview, {
+          cache: 'no-store',
+          headers: {'Accept': 'application/json'},
+        });
         if (!res.headers.get('content-type')?.includes('application/json')) throw new Error(`Respuesta no válida (${res.status})`);
         const data = await res.json();
         if (!res.ok || !data.xmi) throw new Error(data.mensaje || `No se pudo exportar (${res.status}).`);
-        this.previewXmi = data.xmi;
-        this.xmiListo = true;
+        this.previewXmiCache[formato] = data.xmi;
+        if (this.tabXmi === claveTab) {
+          this.previewXmi = data.xmi;
+          this.xmiListo = true;
+        }
       } catch (error) {
-        this.previewXmi = error?.message || 'No se pudo generar la vista previa XMI.';
+        if (this.tabXmi === claveTab) {
+          this.previewXmi = error?.message || 'No se pudo generar la vista previa XMI.';
+        }
       }
     },
 
+    contenidoPreviewXmi() {
+      return this.tabXmi === 'json' ? JSON.stringify(this.modelo, null, 2) : this.previewXmi;
+    },
+
+    urlDescargaXmiActiva() {
+      const base = this.rutasApi.urlXmiDescargar || '#';
+      if (this.tabXmi !== 'xmi21') return base;
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}formato=2.1`;
+    },
+
     async copiarPreviewXmi() {
-      if (this.tabXmi === 'xmi' && !this.xmiListo) return;
-      const txt = this.tabXmi === 'xmi' ? this.previewXmi : JSON.stringify(this.modelo, null, 2);
-      await navigator.clipboard.writeText(txt);
+      if (this.tabXmi !== 'json' && !this.xmiListo) return;
+      await navigator.clipboard.writeText(this.contenidoPreviewXmi());
       window.mostrarToast('success', 'Copiado al portapapeles.');
     },
 

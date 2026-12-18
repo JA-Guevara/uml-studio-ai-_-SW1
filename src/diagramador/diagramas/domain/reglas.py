@@ -32,6 +32,18 @@ PATRON_IDENTIFICADOR = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 PATRON_MULTIPLICIDAD = re.compile(r"^(\d+|\*)(\.\.(\d+|\*))?$")
 
 
+def _es_tipo_uml_valido(tipo_raw: str, nombres_clases: set[str]) -> bool:
+    limpio = tipo_raw.strip().casefold()
+    if not limpio or limpio in TIPOS_DATO_ESTANDAR or limpio in nombres_clases:
+        return True
+    if "<" in limpio and limpio.endswith(">"):
+        base, resto = limpio.split("<", 1)
+        internos = [p.strip() for p in resto[:-1].split(",") if p.strip()]
+        if base.strip() in {"list", "set", "map", "collection", "optional"} and internos:
+            return all(p in TIPOS_DATO_ESTANDAR or p in nombres_clases for p in internos)
+    return False
+
+
 def clave_relacion(rel: RelacionUML) -> tuple:
     """Identidad semántica: tipo, extremos y roles (etiqueta y multiplicidad se editan)."""
     if rel.tipo in {"herencia", "realizacion", "dependencia"}:
@@ -184,8 +196,7 @@ def validar_modelo_uml(modelo: ModeloUML) -> ResultadoValidacion:
                     )
                 )
             atributos_vistos.add(clave_atr)
-            tipo_limpio = atr.tipo.strip().casefold()
-            if tipo_limpio and tipo_limpio not in TIPOS_DATO_ESTANDAR and tipo_limpio not in nombres_clases:
+            if not _es_tipo_uml_valido(atr.tipo, nombres_clases):
                 hallazgos.append(
                     HallazgoValidacion(
                         codigo="TIPO_NO_ESTANDAR",
@@ -394,56 +405,204 @@ def _hay_colision(modelo: ModeloUML, x: float, y: float, ancho: float = 250.0, a
     return False
 
 
-def organizar_posiciones_modelo(modelo: ModeloUML) -> ModeloUML:
-    """Distribuye clases en niveles jerárquicos limpios sin superposiciones (ideal para IA/Visión)."""
+def _alto_estimado_clase(clase: ClaseUML) -> float:
+    return max(float(clase.alto or 140.0), 104.0 + max(1, len(clase.atributos)) * 18.0 + max(1, len(clase.metodos)) * 18.0)
+
+
+def _ancho_estimado_clase(clase: ClaseUML) -> float:
+    return max(230.0, float(clase.ancho or 230.0))
+
+
+def _separar_solapamientos_preservando_mapa(modelo: ModeloUML) -> ModeloUML:
+    """Ajusta posiciones provenientes de una foto conservando su distribución relativa sin solapes."""
+    xs = [c.x for c in modelo.clases]
+    ys = [c.y for c in modelo.clases]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    rango_x = max(1.0, max_x - min_x)
+    rango_y = max(1.0, max_y - min_y)
+
+    # Escala cómoda según la cantidad de cajas para dar aire a las conexiones ortogonales.
+    objetivo_x = max(760.0, min(1280.0, len(modelo.clases) * 185.0))
+    objetivo_y = max(520.0, min(920.0, len(modelo.clases) * 135.0))
+    for c in modelo.clases:
+        nx = (c.x - min_x) / rango_x if max_x > min_x else 0.5
+        ny = (c.y - min_y) / rango_y if max_y > min_y else 0.5
+        c.x = round(80.0 + nx * objetivo_x, 1)
+        c.y = round(70.0 + ny * objetivo_y, 1)
+
+    margen_x, margen_y = 84.0, 72.0
+    for _ in range(48):
+        hubo_colision = False
+        for i in range(len(modelo.clases)):
+            a = modelo.clases[i]
+            aw, ah = _ancho_estimado_clase(a), _alto_estimado_clase(a)
+            for j in range(i + 1, len(modelo.clases)):
+                b = modelo.clases[j]
+                bw, bh = _ancho_estimado_clase(b), _alto_estimado_clase(b)
+                acx, acy = a.x + aw / 2.0, a.y + ah / 2.0
+                bcx, bcy = b.x + bw / 2.0, b.y + bh / 2.0
+                req_x = (aw + bw) / 2.0 + margen_x
+                req_y = (ah + bh) / 2.0 + margen_y
+                dx = bcx - acx
+                dy = bcy - acy
+                solape_x = req_x - abs(dx)
+                solape_y = req_y - abs(dy)
+                if solape_x > 0 and solape_y > 0:
+                    hubo_colision = True
+                    if solape_x <= solape_y:
+                        dir_x = 1.0 if dx >= 0 else -1.0
+                        paso = solape_x / 2.0 + 2.0
+                        a.x -= dir_x * paso
+                        b.x += dir_x * paso
+                    else:
+                        dir_y = 1.0 if dy >= 0 else -1.0
+                        paso = solape_y / 2.0 + 2.0
+                        a.y -= dir_y * paso
+                        b.y += dir_y * paso
+        if not hubo_colision:
+            break
+
+    desp_x = 80.0 - min(c.x for c in modelo.clases)
+    desp_y = 70.0 - min(c.y for c in modelo.clases)
+    for c in modelo.clases:
+        c.x = round(max(40.0, c.x + desp_x), 1)
+        c.y = round(max(40.0, c.y + desp_y), 1)
+    return modelo
+
+
+def organizar_posiciones_modelo(
+    modelo: ModeloUML,
+    *,
+    preservar_posicion_relativa: bool = False,
+) -> ModeloUML:
+    """Distribuye clases sin superposiciones: conserva el mapa de la foto o arma jerarquía sin cruces."""
     if len(modelo.clases) <= 1:
         return modelo
+    if preservar_posicion_relativa:
+        return _separar_solapamientos_preservando_mapa(modelo)
+
     clases_por_id = {c.id: c for c in modelo.clases}
-    hijos: dict[str, list[str]] = {c.id: [] for c in modelo.clases}
-    grado_entrada: dict[str, int] = {c.id: 0 for c in modelo.clases}
+    dirigidos: dict[str, list[str]] = {c.id: [] for c in modelo.clases}
+    grado_entrada_dir: dict[str, int] = {c.id: 0 for c in modelo.clases}
+    vecinos_no_dir: dict[str, list[str]] = {c.id: [] for c in modelo.clases}
+    grado_total: dict[str, int] = {c.id: 0 for c in modelo.clases}
 
     for rel in modelo.relaciones:
         if rel.origen_id not in clases_por_id or rel.destino_id not in clases_por_id or rel.origen_id == rel.destino_id:
             continue
-        # En herencia/realizacion la superclase/interfaz (destino) va arriba; en composicion/agregacion el todo (origen) va arriba.
+        grado_total[rel.origen_id] += 1
+        grado_total[rel.destino_id] += 1
         if rel.tipo in {"herencia", "realizacion"}:
             padre, hijo = rel.destino_id, rel.origen_id
-        else:
+            if hijo not in dirigidos[padre]:
+                dirigidos[padre].append(hijo)
+                grado_entrada_dir[hijo] += 1
+        elif rel.tipo in {"composicion", "agregacion", "dirigida", "dependencia"}:
             padre, hijo = rel.origen_id, rel.destino_id
-        if hijo not in hijos[padre]:
-            hijos[padre].append(hijo)
-            grado_entrada[hijo] += 1
+            if hijo not in dirigidos[padre]:
+                dirigidos[padre].append(hijo)
+                grado_entrada_dir[hijo] += 1
+        else:
+            if rel.destino_id not in vecinos_no_dir[rel.origen_id]:
+                vecinos_no_dir[rel.origen_id].append(rel.destino_id)
+            if rel.origen_id not in vecinos_no_dir[rel.destino_id]:
+                vecinos_no_dir[rel.destino_id].append(rel.origen_id)
 
-    raices = [c.id for c in modelo.clases if grado_entrada[c.id] == 0] or [modelo.clases[0].id]
+    # Construimos jerarquía por componentes conexas eligiendo raíces con mayor peso jerárquico/grado.
     niveles: dict[str, int] = {}
-    cola = [(rid, 0) for rid in raices]
-    while cola:
-        actual_id, niv = cola.pop(0)
-        if actual_id in niveles:
-            continue
-        niveles[actual_id] = niv
-        for hid in hijos.get(actual_id, []):
-            if hid not in niveles:
-                cola.append((hid, niv + 1))
+    padres_por_nodo: dict[str, list[str]] = {c.id: [] for c in modelo.clases}
+    orden_candidatas = sorted(
+        modelo.clases,
+        key=lambda c: (
+            0 if grado_entrada_dir[c.id] == 0 and len(dirigidos[c.id]) > 0 else 1,
+            -grado_total[c.id],
+            c.nombre.casefold(),
+        ),
+    )
 
-    max_niv = max(niveles.values(), default=0)
-    for c in modelo.clases:
-        if c.id not in niveles:
-            niveles[c.id] = max_niv + 1
+    for semilla in orden_candidatas:
+        if semilla.id in niveles:
+            continue
+        niveles[semilla.id] = 0
+        cola = [semilla.id]
+        while cola:
+            actual_id = cola.pop(0)
+            niv_actual = niveles[actual_id]
+            siguientes = list(dirigidos[actual_id]) + [
+                v for v in vecinos_no_dir[actual_id] if v not in dirigidos[actual_id]
+            ]
+            for hid in siguientes:
+                if hid not in niveles:
+                    niveles[hid] = niv_actual + 1
+                    padres_por_nodo[hid].append(actual_id)
+                    cola.append(hid)
+                elif niveles[hid] == niv_actual + 1 and actual_id not in padres_por_nodo[hid]:
+                    padres_por_nodo[hid].append(actual_id)
 
     por_nivel: dict[int, list[ClaseUML]] = {}
     for c in modelo.clases:
         por_nivel.setdefault(niveles[c.id], []).append(c)
 
-    dx, dy = 300.0, 240.0
-    max_ancho_fila = max(len(fila) for fila in por_nivel.values()) * dx
+    # Ordenar cada nivel por baricentro de padres para minimizar cruces y alinear hojas bajo su padre.
+    pos_x_por_id: dict[str, float] = {}
+    sep_x = 90.0
+    sep_y = 96.0
+    ancho_por_nivel: dict[int, float] = {}
+    orden_por_nivel: dict[int, list[ClaseUML]] = {}
+
     for niv in sorted(por_nivel):
-        fila = por_nivel[niv]
-        ancho_fila = len(fila) * dx
-        offset_x = 80.0 + max(0.0, (max_ancho_fila - ancho_fila) / 2.0)
-        for idx, clase in enumerate(fila):
-            clase.x = round(offset_x + idx * dx, 1)
-            clase.y = round(70.0 + niv * dy, 1)
+        fila = list(por_nivel[niv])
+        if niv == 0:
+            fila.sort(key=lambda c: (-grado_total[c.id], c.nombre.casefold()))
+        else:
+            def _bary(clase: ClaseUML) -> tuple[float, int, str]:
+                ps = [pos_x_por_id[pid] for pid in padres_por_nodo[clase.id] if pid in pos_x_por_id]
+                centro_padre = sum(ps) / len(ps) if ps else 0.0
+                return (centro_padre, -grado_total[clase.id], clase.nombre.casefold())
+
+            fila.sort(key=_bary)
+        orden_por_nivel[niv] = fila
+        ancho_fila = sum(_ancho_estimado_clase(c) for c in fila) + sep_x * max(0, len(fila) - 1)
+        ancho_por_nivel[niv] = ancho_fila
+        cursor_tmp = 0.0
+        for c in fila:
+            w = _ancho_estimado_clase(c)
+            pos_x_por_id[c.id] = cursor_tmp + w / 2.0
+            cursor_tmp += w + sep_x
+
+    max_ancho = max(ancho_por_nivel.values(), default=300.0)
+    cursor_y = 70.0
+    for niv in sorted(orden_por_nivel):
+        fila = orden_por_nivel[niv]
+        alto_fila = max(_alto_estimado_clase(c) for c in fila)
+        # Si un nivel tiene menos elementos que el anterior y cada uno tiene padre único, alinearlo bajo su padre.
+        if niv > 0 and all(len(padres_por_nodo[c.id]) == 1 and padres_por_nodo[c.id][0] in pos_x_por_id for c in fila):
+            deseadas = []
+            for c in fila:
+                w = _ancho_estimado_clase(c)
+                cx_padre = pos_x_por_id[padres_por_nodo[c.id][0]]
+                deseadas.append([c, round(cx_padre - w / 2.0, 1), w])
+            deseadas.sort(key=lambda item: item[1])
+            for idx in range(1, len(deseadas)):
+                min_x_req = deseadas[idx - 1][1] + deseadas[idx - 1][2] + sep_x
+                if deseadas[idx][1] < min_x_req:
+                    deseadas[idx][1] = round(min_x_req, 1)
+            for c, x_final, w in deseadas:
+                c.x = max(80.0, x_final)
+                c.y = round(cursor_y, 1)
+                pos_x_por_id[c.id] = c.x + w / 2.0
+        else:
+            offset_x = 80.0 + max(0.0, (max_ancho - ancho_por_nivel[niv]) / 2.0)
+            cursor_x = offset_x
+            for c in fila:
+                w = _ancho_estimado_clase(c)
+                c.x = round(cursor_x, 1)
+                c.y = round(cursor_y, 1)
+                pos_x_por_id[c.id] = c.x + w / 2.0
+                cursor_x += w + sep_x
+        cursor_y += alto_fila + sep_y
+
     return modelo
 
 
@@ -616,22 +775,28 @@ def aplicar_operaciones_modelo(
         elif tipo in {"crear_atributo", "create_attribute", "add_attribute"}:
             objetivo = _resolver_clase(nuevo, datos)
             nombre_atr = str(datos.get("nombre") or datos.get("attribute_name") or "").strip()
-            if not objetivo or not nombre_atr:
+            if not nombre_atr:
                 continue
-            if not any(a.nombre.casefold() == nombre_atr.casefold() for a in objetivo.atributos):
-                objetivo.atributos.append(
-                    AtributoUML(
-                        nombre=nombre_atr,
-                        tipo=str(datos.get("tipo") or datos.get("data_type") or "String"),
-                        visibilidad=normalizar_visibilidad(datos.get("visibilidad") or datos.get("visibility"), "-"),
-                        requerido=bool(datos.get("requerido", datos.get("is_required", False))),
-                        es_clave_primaria=bool(
-                            datos.get("es_clave_primaria", nombre_atr.lower() == "id")
-                        ),
-                        es_estatico=bool(datos.get("es_estatico", False)),
-                    )
+            if not objetivo:
+                clase_ref = str(datos.get("clase") or datos.get("class_name") or "").strip()
+                raise ModeloUMLInvalido(f"La clase '{clase_ref}' no existe en el diagrama.")
+            if any(a.nombre.casefold() == nombre_atr.casefold() for a in objetivo.atributos):
+                raise ModeloUMLInvalido(
+                    f"El atributo '{nombre_atr}' ya existe en la clase '{objetivo.nombre}'."
                 )
-                resumenes.append(f"Agregó atributo {nombre_atr} a {objetivo.nombre}")
+            objetivo.atributos.append(
+                AtributoUML(
+                    nombre=nombre_atr,
+                    tipo=str(datos.get("tipo") or datos.get("data_type") or "String"),
+                    visibilidad=normalizar_visibilidad(datos.get("visibilidad") or datos.get("visibility"), "-"),
+                    requerido=bool(datos.get("requerido", datos.get("is_required", False))),
+                    es_clave_primaria=bool(
+                        datos.get("es_clave_primaria", nombre_atr.lower() == "id")
+                    ),
+                    es_estatico=bool(datos.get("es_estatico", False)),
+                )
+            )
+            resumenes.append(f"Agregó atributo {nombre_atr} a {objetivo.nombre}")
 
         elif tipo in {"eliminar_atributo", "delete_attribute"}:
             objetivo = _resolver_clase(nuevo, datos)
@@ -767,9 +932,26 @@ def aplicar_operaciones_modelo(
             resumenes.append(f"Actualizó relación ({objetivo_rel.tipo})")
 
         elif tipo in {"eliminar_relacion", "delete_relationship"}:
-            rel_id = str(datos.get("relacion_id") or datos.get("id") or "")
-            if rel_id:
-                nuevo.relaciones = [r for r in nuevo.relaciones if r.id != rel_id]
+            rel_id = str(datos.get("relacion_id") or datos.get("id") or "").strip()
+            objetivo_rel = next((r for r in nuevo.relaciones if r.id == rel_id), None) if rel_id else None
+            if not objetivo_rel:
+                origen = _resolver_clase_por_ref(
+                    nuevo, datos.get("origen_id") or datos.get("source_class_id"), datos.get("origen") or datos.get("source")
+                )
+                destino = _resolver_clase_por_ref(
+                    nuevo, datos.get("destino_id") or datos.get("target_class_id"), datos.get("destino") or datos.get("target")
+                )
+                if origen and destino:
+                    objetivo_rel = next(
+                        (
+                            r for r in nuevo.relaciones
+                            if (r.origen_id == origen.id and r.destino_id == destino.id)
+                            or (r.origen_id == destino.id and r.destino_id == origen.id)
+                        ),
+                        None,
+                    )
+            if objetivo_rel:
+                nuevo.relaciones = [r for r in nuevo.relaciones if r.id != objetivo_rel.id]
                 resumenes.append("Eliminó relación")
 
         elif tipo in {"crear_nota", "create_note"}:

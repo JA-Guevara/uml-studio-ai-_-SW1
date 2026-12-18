@@ -5,7 +5,7 @@
 
 {% block scripts %}
   <script defer src="{% static 'diagramas/js/foto_uml.js' %}?v=20261217k"></script>
-  <script defer src="{% static 'diagramas/js/nuevo_proyecto.js' %}?v=20261217k"></script>
+  <script defer src="{% static 'diagramas/js/nuevo_proyecto.js' %}?v=20261217q"></script>
 {% endblock %}
 
 {% block app_cabecera %}
@@ -193,7 +193,7 @@
               <input type="file" name="archivo_xmi" accept=".xmi,.xml" @change="nombreXmi = ($event.target.files[0] ? $event.target.files[0].name : ''); errorPaso = ''">
               {% include 'components/icono.html' with nombre='subir' clase='icono--lg' %}
               <strong x-text="nombreXmi || 'Selecciona o arrastra tu archivo .xmi / .xml'"></strong>
-              <span class="campo-ayuda">Compatible ida y vuelta con Enterprise Architect (XMI 1.1 · máx. 5 MB).</span>
+              <span class="campo-ayuda">Compatible ida y vuelta con Enterprise Architect (XMI 1.1 y XMI 2.1 · máx. 10 MB).</span>
             </div>
             <p class="campo-ayuda" style="margin-top:10px;">
               ¿Deseas fusionar un XMI dentro de un diagrama que ya existe?
@@ -266,7 +266,9 @@
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 145px auto;gap:8px;align-items:center;">
-              <input type="email" x-model="nuevoCorreo" placeholder="companero@uagrm.edu.bo"
+              <input type="text" x-model="nuevoCorreo" placeholder="Buscar por nombre o escribir correo…"
+                     @focus="buscarUsuariosPlataforma()"
+                     @input="buscarUsuariosPlataforma()"
                      @keydown.enter.prevent="agregarInvitado()"
                      style="padding:9px 11px;border-radius:var(--radio-sm);border:1.5px solid var(--color-borde);background:var(--color-superficie);color:var(--color-texto);font-size:0.88rem;">
               <select x-model="nuevoRol" aria-label="Rol del invitado"
@@ -276,13 +278,25 @@
               </select>
               <button type="button" class="boton boton--secundario boton--sm" @click="agregarInvitado()">+ Agregar</button>
             </div>
+            <p class="campo-ayuda" style="margin-top:6px;font-size:0.76rem;">Las invitaciones llegan al instante a la campanita del compañero dentro de la plataforma (no requiere servidor de correo).</p>
+            <div x-show="sugerenciasUsuarios.length > 0" style="display:grid;gap:4px;margin-top:8px;padding:6px;border:1px solid var(--color-borde);border-radius:8px;background:var(--color-superficie);">
+              <span style="font-size:0.72rem;color:var(--color-texto-suave);padding:0 4px;">Usuarios registrados (clic para invitar como <strong x-text="nuevoRol"></strong>):</span>
+              <template x-for="u in sugerenciasUsuarios" :key="u.id">
+                <button type="button" @click="elegirUsuarioSugerido(u)"
+                        style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--color-texto);text-align:left;cursor:pointer;font-size:0.82rem;"
+                        onmouseover="this.style.background='var(--color-primario-suave)'" onmouseout="this.style.background='transparent'">
+                  <span><strong x-text="u.nombre"></strong> · <span style="color:var(--color-texto-suave);" x-text="u.correo"></span></span>
+                  <span class="pildora pildora--primario">+ Invitar</span>
+                </button>
+              </template>
+            </div>
             <p x-show="errorInvitado" x-text="errorInvitado" style="color:var(--color-error);font-size:0.8rem;margin-top:6px;"></p>
 
             <!-- Lista de invitados agregados -->
             <div x-show="invitados.length > 0" style="display:grid;gap:6px;margin-top:10px;">
               <template x-for="(inv, idx) in invitados" :key="inv.correo">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid var(--color-borde);background:var(--color-superficie);">
-                  <span style="font-size:0.84rem;word-break:break-all;" x-text="inv.correo"></span>
+                  <span style="font-size:0.84rem;word-break:break-all;" x-text="inv.nombre ? (inv.nombre + ' (' + inv.correo + ')') : inv.correo"></span>
                   <div style="display:flex;gap:6px;align-items:center;">
                     <select x-model="inv.rol" aria-label="Cambiar rol" style="padding:3px 7px;border-radius:6px;border:1px solid var(--color-borde);background:var(--color-superficie-2);color:var(--color-texto);font-size:0.78rem;">
                       <option value="editor">Editor</option>

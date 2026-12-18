@@ -53,3 +53,18 @@ test('XMI errors cannot be offered as a valid download', async () => {
   assert.equal(e.previewXmi, 'Modelo no exportable');
   assert.equal(e.xmiListo, false);
 });
+
+test('XMI preview switches between XMI 1.1 and XMI 2.1 with matching download URL', async () => {
+  const urls = [];
+  const e = crearEditor(async (u) => {
+    urls.push(u);
+    return json({xmi: u.includes('formato=2.1') ? '<xmi:XMI xmi:version="2.1"/>' : '<XMI xmi.version="1.1"/>'});
+  });
+  e.rutasApi.urlXmiDescargar = '/xmi/diagramas/id/';
+  await e.abrirPreviewXmi('1.1');
+  assert.equal(e.urlDescargaXmiActiva(), '/xmi/diagramas/id/');
+  await e.cambiarTabXmi('xmi21');
+  assert.equal(e.urlDescargaXmiActiva(), '/xmi/diagramas/id/?formato=2.1');
+  assert.match(e.contenidoPreviewXmi(), /2\.1/);
+  assert.deepEqual(urls, ['/xmi/diagramas/id/preview/', '/xmi/diagramas/id/preview/?formato=2.1']);
+});

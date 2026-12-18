@@ -14,12 +14,18 @@
   border-bottom: 1px solid var(--color-borde);
   flex: none;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  position: relative;
+  z-index: 40;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.ide-barra::-webkit-scrollbar {
-  display: none;
+@media (max-width: 980px) {
+  .ide-barra {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
 }
 
 .ide-barra__grupo {
@@ -73,6 +79,20 @@
   padding: 4px 8px;
   font-size: 0.76rem;
   gap: 5px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ide-barra .boton--icono-barra {
+  padding: 4px 7px;
+  min-width: 30px;
+  justify-content: center;
+}
+
+.ide-barra .boton:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
 }
 
 .ide-cuerpo {
@@ -413,23 +433,72 @@
   box-shadow: 0 0 0 2.5px rgb(16 185 129 / 0.34), 0 14px 32px rgb(0 0 0 / 0.55);
 }
 
-.uml-nodo--bloqueado {
-  border-color: var(--color-aviso);
-  box-shadow: 0 0 0 2px rgb(251 191 36 / 0.3);
+.uml-nodo--bloqueado,
+.uml-nota--bloqueada {
+  border-color: var(--color-colab, var(--color-aviso)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-colab, #f59e0b) 36%, transparent), 0 12px 26px rgb(0 0 0 / 0.45);
 }
 
 .uml-nodo__bloqueo {
   position: absolute;
-  top: -24px;
-  left: 0;
-  padding: 2px 9px;
+  top: -26px;
+  left: -1px;
+  padding: 2px 10px;
   border-radius: var(--radio-pill);
-  background: var(--color-aviso);
-  color: #1a1200;
-  font-size: 0.68rem;
+  background: var(--color-colab, var(--color-aviso));
+  color: #ffffff;
+  font-size: 0.69rem;
   font-weight: 800;
   white-space: nowrap;
-  box-shadow: var(--sombra-1);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
+.chat-avatar--colab {
+  border: 2px solid var(--color-superficie);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+/* Capa de cursores remotos siempre encima de clases y notas (estilo Figma) */
+.lienzo-escenario--cursores {
+  z-index: 5;
+  pointer-events: none;
+}
+
+.cursor-remoto {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 70ms linear;
+  will-change: transform;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.cursor-remoto__flecha {
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45));
+  flex-shrink: 0;
+}
+
+.cursor-remoto__etiqueta {
+  margin-top: 12px;
+  margin-left: -4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-colab, #2563eb);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.38);
+  border: 1px solid rgb(255 255 255 / 0.25);
 }
 
 .uml-nodo__cabecera {
@@ -953,6 +1022,61 @@
   color: var(--color-acento);
 }
 
+.presencia-chip--btn {
+  border: 1px solid color-mix(in oklab, var(--color-acento) 35%, transparent);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+
+.presencia-chip--btn:hover {
+  border-color: var(--color-acento);
+  background: color-mix(in oklab, var(--color-acento-suave) 85%, var(--color-primario-suave));
+}
+
+.presencia-usuarios-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radio-pill);
+  background: transparent;
+  color: var(--color-texto);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.presencia-usuarios-btn:hover {
+  border-color: var(--color-primario);
+  background: var(--color-primario-suave);
+}
+
+.presencia-usuarios-btn__mas {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0 5px;
+  color: var(--color-texto-suave);
+}
+
+.presencia-menu__info {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  color: var(--color-texto);
+}
+
+.presencia-menu__lista {
+  display: grid;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+
+.presencia-menu__fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .ide-estado {
   display: flex;
   align-items: center;
@@ -975,6 +1099,140 @@
 .lienzo-zona--mano .lienzo-svg:active,
 .lienzo-zona--mano .lienzo-svg:active g { cursor: grabbing !important; }
 .lienzo-flotante-zoom button[aria-pressed="true"] { color: var(--color-primario-hover); border-color: var(--color-primario); }
+.lienzo-flotante-zoom { user-select: none; -webkit-user-select: none; }
+
+/* Conmutador segmentado Flecha (Seleccionar) / Mano (Desplazar) estilo Figma / draw.io */
+.cursor-segmentado {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--color-superficie-2);
+  border: 1px solid var(--color-borde);
+}
+
+.cursor-segmentado__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-texto-suave);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cursor-segmentado__btn:hover {
+  color: var(--color-texto);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.cursor-segmentado__btn--activo {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.22));
+  color: var(--color-primario-hover);
+  border-color: var(--color-primario);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.18);
+}
+
+/* Edición directa inline estilo StarUML sobre la propia tarjeta UML */
+.uml-nodo__cabecera { position: relative; }
+.uml-nodo__accion-rapida {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--color-borde);
+  border-radius: 5px;
+  background: var(--color-superficie-2);
+  color: var(--color-texto-suave);
+  font-size: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.uml-nodo__accion-rapida:hover {
+  color: var(--color-primario-hover);
+  border-color: var(--color-primario);
+  opacity: 1;
+}
+.uml-nodo__seccion--editable { position: relative; }
+.uml-nodo__mas {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid var(--color-borde);
+  border-radius: 4px;
+  background: var(--color-superficie-2);
+  color: var(--color-primario-hover);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.uml-nodo__mas:hover {
+  background: var(--color-primario-suave);
+  border-color: var(--color-primario);
+}
+.uml-inline-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--color-primario);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--fuente-mono);
+  font-size: 0.74rem;
+  line-height: 15px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.uml-inline-input--titulo {
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+/* Filas del modal Propiedades con selectores oscuros coherentes */
+.fila-miembro-modal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-borde);
+  border-radius: 9px;
+  background: var(--color-superficie-2);
+}
+.fila-miembro-modal--error {
+  border-color: var(--color-error);
+  background: color-mix(in oklab, var(--color-error) 8%, var(--color-superficie-2));
+}
+.modal-caja select,
+.modal-caja option,
+.modal-caja optgroup {
+  color-scheme: dark;
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+}
 
 /* Mantener la caja HTML y la geometría de los conectores en las mismas coordenadas. */
 .uml-nodo, .uml-nota { box-sizing: border-box; touch-action: none; user-select: none; }

@@ -83,24 +83,57 @@
 
         <!-- TAB ATRIBUTOS -->
         <div x-show="tabClaseDirecta === 'atributos' && claseDirecta.tipo_elemento !== 'enumeracion'">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
             <strong>Atributos UML 2.5</strong>
-            <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="nuevoAtributoDirecto()">+ Atributo</button>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="chip-rapido" :class="mostrarOpcionesAvanzadasAtr ? 'chip-rapido--activo' : ''"
+                      @click="mostrarOpcionesAvanzadasAtr = !mostrarOpcionesAvanzadasAtr"
+                      title="Mostrar u ocultar Static (UML) y Obligatorio (NOT NULL)"
+                      x-text="mostrarOpcionesAvanzadasAtr ? 'Ocultar Static / Oblig.' : 'Opciones UML (Static / Oblig.)'"></button>
+              <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta && hayNombresCorregibles()"
+                      @click="corregirNombresClaseDirecta()" title="Convierte espacios y tildes a identificadores UML válidos">✨ Corregir nombres</button>
+              <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="nuevoAtributoDirecto()">+ Atributo</button>
+            </div>
           </div>
           <template x-if="!claseDirecta.atributos.length">
-            <p class="campo-ayuda" style="padding:10px 0;">Esta clase aún no tiene atributos. Pulsa «+ Atributo» para añadir.</p>
+            <p class="campo-ayuda" style="padding:10px 0;">Esta clase aún no tiene atributos. Pulsa «+ Atributo» o haz doble clic sobre la clase en el lienzo.</p>
           </template>
           <template x-for="(atributo,i) in claseDirecta.atributos" :key="atributo.id">
-            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--color-borde);border-radius:9px;background:var(--color-superficie-2);">
-              <select aria-label="Visibilidad de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.visibilidad" style="width:58px;">
-                <option value="-">-</option><option value="+">+</option><option value="#">#</option><option value="~">~</option>
+            <div class="fila-miembro-modal" :class="esNombreInvalido(atributo.nombre) ? 'fila-miembro-modal--error' : ''">
+              <select aria-label="Visibilidad de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.visibilidad" style="width:112px;flex:none;">
+                <option value="-">- Privado</option>
+                <option value="+">+ Público</option>
+                <option value="#"># Protegido</option>
+                <option value="~">~ Paquete</option>
               </select>
-              <input aria-label="Nombre de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.nombre" maxlength="80" required placeholder="nombre" style="flex:1;min-width:120px;">
-              <input aria-label="Tipo de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.tipo" maxlength="80" list="tipos-uml-std" required placeholder="String" style="flex:1;min-width:105px;">
-              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.es_clave_primaria"> PK</label>
-              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.es_estatico"> Static</label>
-              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.requerido"> Req</label>
-              <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.atributos.splice(i,1)" style="color:var(--color-error);">×</button>
+              <input aria-label="Nombre de atributo" :disabled="soloLecturaClaseDirecta" x-model="atributo.nombre" maxlength="80" required placeholder="nombreCampo"
+                     :style="esNombreInvalido(atributo.nombre) ? 'border-color:var(--color-error);flex:1.1;min-width:120px;' : 'flex:1.1;min-width:120px;'">
+              <div style="display:flex;gap:4px;flex:1;min-width:140px;">
+                <select aria-label="Tipo de atributo" :disabled="soloLecturaClaseDirecta"
+                        :value="esTipoCatalogo(atributo.tipo, false) ? atributo.tipo : '__custom__'"
+                        @change="if ($event.target.value !== '__custom__') { atributo.tipo = $event.target.value; } else if (esTipoCatalogo(atributo.tipo, false)) { atributo.tipo = ''; }"
+                        style="flex:1;min-width:120px;">
+                  <template x-for="g in gruposTiposAtributo" :key="g.grupo">
+                    <optgroup :label="g.grupo">
+                      <template x-for="t in g.tipos" :key="t">
+                        <option :value="t" :selected="atributo.tipo === t" x-text="t"></option>
+                      </template>
+                    </optgroup>
+                  </template>
+                  <optgroup label="Clases de este diagrama" x-show="tiposDelDiagrama().length">
+                    <template x-for="cl in tiposDelDiagrama()" :key="cl">
+                      <option :value="cl" :selected="atributo.tipo === cl" x-text="cl"></option>
+                    </template>
+                  </optgroup>
+                  <option value="__custom__" :selected="!esTipoCatalogo(atributo.tipo, false)">Otro tipo…</option>
+                </select>
+                <input x-show="!esTipoCatalogo(atributo.tipo, false)" aria-label="Tipo personalizado" :disabled="soloLecturaClaseDirecta"
+                       x-model="atributo.tipo" maxlength="80" placeholder="List<Pedido>" style="width:118px;">
+              </div>
+              <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;" title="Clave primaria (@Id en Spring Boot / SQL)"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.es_clave_primaria"> PK</label>
+              <label x-show="mostrarOpcionesAvanzadasAtr" style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;" title="Atributo estático de clase (subrayado en UML 2.5)"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.es_estatico"> Static</label>
+              <label x-show="mostrarOpcionesAvanzadasAtr" style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;" title="Campo obligatorio (NOT NULL / @NotNull en Spring Boot)"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="atributo.requerido"> Oblig.</label>
+              <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.atributos.splice(i,1)" style="color:var(--color-error);" title="Quitar atributo">×</button>
             </div>
           </template>
         </div>
@@ -117,12 +150,37 @@
           <template x-for="(metodo,i) in claseDirecta.metodos" :key="metodo.id">
             <div class="tarjeta-app" style="padding:10px;margin-top:8px;">
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-                <select aria-label="Visibilidad de método" :disabled="soloLecturaClaseDirecta" x-model="metodo.visibilidad" style="width:58px;">
-                  <option value="+">+</option><option value="-">-</option><option value="#">#</option><option value="~">~</option>
+                <select aria-label="Visibilidad de método" :disabled="soloLecturaClaseDirecta" x-model="metodo.visibilidad" style="width:112px;flex:none;">
+                  <option value="+">+ Público</option>
+                  <option value="-">- Privado</option>
+                  <option value="#"># Protegido</option>
+                  <option value="~">~ Paquete</option>
                 </select>
-                <input aria-label="Nombre de método" :disabled="soloLecturaClaseDirecta" x-model="metodo.nombre" maxlength="80" required placeholder="operacion" style="flex:1;min-width:120px;">
-                <input aria-label="Tipo de retorno" :disabled="soloLecturaClaseDirecta" x-model="metodo.tipo_retorno" maxlength="80" list="tipos-uml-std" required placeholder="void" style="flex:1;min-width:95px;">
-                <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.metodos.splice(i,1)" style="color:var(--color-error);">×</button>
+                <input aria-label="Nombre de método" :disabled="soloLecturaClaseDirecta" x-model="metodo.nombre" maxlength="80" required placeholder="nombreOperacion"
+                       :style="esNombreInvalido(metodo.nombre) ? 'border-color:var(--color-error);flex:1.1;min-width:120px;' : 'flex:1.1;min-width:120px;'">
+                <div style="display:flex;gap:4px;flex:1;min-width:130px;">
+                  <select aria-label="Tipo de retorno" :disabled="soloLecturaClaseDirecta"
+                          :value="esTipoCatalogo(metodo.tipo_retorno, true) ? metodo.tipo_retorno : '__custom__'"
+                          @change="if ($event.target.value !== '__custom__') { metodo.tipo_retorno = $event.target.value; } else if (esTipoCatalogo(metodo.tipo_retorno, true)) { metodo.tipo_retorno = ''; }"
+                          style="flex:1;min-width:110px;">
+                    <template x-for="g in gruposTiposRetorno" :key="g.grupo">
+                      <optgroup :label="g.grupo">
+                        <template x-for="t in g.tipos" :key="t">
+                          <option :value="t" :selected="metodo.tipo_retorno === t" x-text="t"></option>
+                        </template>
+                      </optgroup>
+                    </template>
+                    <optgroup label="Clases de este diagrama" x-show="tiposDelDiagrama().length">
+                      <template x-for="cl in tiposDelDiagrama()" :key="cl">
+                        <option :value="cl" :selected="metodo.tipo_retorno === cl" x-text="cl"></option>
+                      </template>
+                    </optgroup>
+                    <option value="__custom__" :selected="!esTipoCatalogo(metodo.tipo_retorno, true)">Otro tipo…</option>
+                  </select>
+                  <input x-show="!esTipoCatalogo(metodo.tipo_retorno, true)" aria-label="Retorno personalizado" :disabled="soloLecturaClaseDirecta"
+                         x-model="metodo.tipo_retorno" maxlength="80" placeholder="List<DTO>" style="width:105px;">
+                </div>
+                <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="claseDirecta.metodos.splice(i,1)" style="color:var(--color-error);" title="Quitar método">×</button>
               </div>
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;">
                 <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="nuevoParametroDirecto(metodo)">+ Parámetro</button>
@@ -134,8 +192,8 @@
               </div>
               <template x-for="(p,j) in (metodo.parametros || [])" :key="j">
                 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;padding-left:10px;border-left:2px solid var(--color-primario-suave);">
-                  <input aria-label="Nombre de parámetro" :disabled="soloLecturaClaseDirecta" x-model="p.nombre" maxlength="80" required style="flex:1;min-width:90px;">
-                  <input aria-label="Tipo de parámetro" :disabled="soloLecturaClaseDirecta" x-model="p.tipo" maxlength="80" required list="tipos-uml-std" style="flex:1;min-width:90px;">
+                  <input aria-label="Nombre de parámetro" :disabled="soloLecturaClaseDirecta" x-model="p.nombre" maxlength="80" required placeholder="parametro" style="flex:1;min-width:95px;">
+                  <input aria-label="Tipo de parámetro" :disabled="soloLecturaClaseDirecta" x-model="p.tipo" maxlength="80" required list="tipos-uml-std" placeholder="String" style="flex:1;min-width:95px;">
                   <label style="font-size:0.78rem;"><input type="checkbox" :disabled="soloLecturaClaseDirecta" x-model="p.requerido"> Req</label>
                   <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta" @click="metodo.parametros.splice(j,1)">Quitar</button>
                 </div>
@@ -144,7 +202,11 @@
           </template>
         </div>
 
-        <p class="alerta alerta--error" role="alert" x-show="errorClaseDirecta" x-text="errorClaseDirecta" style="margin-top:12px;"></p>
+        <div class="alerta alerta--error" role="alert" x-show="errorClaseDirecta" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span x-text="errorClaseDirecta"></span>
+          <button type="button" class="boton boton--secundario boton--xs" x-show="!soloLecturaClaseDirecta && hayNombresCorregibles()"
+                  @click="corregirNombresClaseDirecta()">✨ Corregir nombres automáticamente</button>
+        </div>
 
         <div class="modal-caja__acciones" style="margin-top:16px;justify-content:space-between;flex-wrap:wrap;">
           <div style="display:flex;gap:6px;" x-show="!soloLecturaClaseDirecta">

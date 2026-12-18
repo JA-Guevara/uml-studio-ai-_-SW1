@@ -67,3 +67,24 @@ test('editar relación y nota desde modales contextuales tipo EA', () => {
   e.guardarNotaDirecta();
   assert.equal(e.modelo.notas[0].texto, 'Nota actualizada');
 });
+
+test('auto-corrección de nombres con espacios/tildes y catálogo de tipos ampliado', () => {
+  const e = editor();
+  e.modelo.clases[0].atributos = [
+    { id: 'a1', nombre: 'Monto total', tipo: 'BigDecimal', visibilidad: '-', es_clave_primaria: false, es_estatico: false, requerido: true },
+    { id: 'a2', nombre: 'Teléfono', tipo: 'String', visibilidad: '-', es_clave_primaria: false, es_estatico: false, requerido: false },
+  ];
+  e.abrirClaseDirecta('c1', 'atributos');
+  assert.equal(e.mostrarOpcionesAvanzadasAtr, false);
+  assert.equal(e.hayNombresCorregibles(), true);
+  e.guardarClaseDirecta();
+  assert.match(e.errorClaseDirecta, /Monto total/);
+  e.corregirNombresClaseDirecta();
+  assert.equal(e.errorClaseDirecta, '');
+  assert.equal(e.claseDirecta.atributos[0].nombre, 'montoTotal');
+  assert.equal(e.claseDirecta.atributos[1].nombre, 'telefono');
+  assert.equal(e.esTipoCatalogo('LocalTime', false), true);
+  assert.equal(e.esTipoCatalogo('Cliente', false), true);
+  e.guardarClaseDirecta();
+  assert.equal(e.modelo.clases[0].atributos[0].nombre, 'montoTotal');
+});

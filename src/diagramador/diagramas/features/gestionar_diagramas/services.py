@@ -141,12 +141,24 @@ class GestionarDiagramasService:
 
     def _aplicar_operaciones_iniciales(self, operaciones: list[dict]) -> ModeloUML:
         modelo = ModeloUML()
+        clases_con_pos_foto = 0
         for op in operaciones or []:
+            datos = op.get("datos") if isinstance(op, dict) else None
+            if (
+                isinstance(op, dict)
+                and op.get("tipo") == "crear_clase"
+                and isinstance(datos, dict)
+                and datos.get("origen_posicion") == "foto"
+                and isinstance(datos.get("x"), (int, float))
+                and isinstance(datos.get("y"), (int, float))
+            ):
+                clases_con_pos_foto += 1
             try:
                 modelo, _ = aplicar_operaciones_modelo(modelo, [op])
             except ErrorDiagramas:
                 continue
-        return organizar_posiciones_modelo(modelo)
+        preservar = clases_con_pos_foto >= 2 and clases_con_pos_foto == len(modelo.clases)
+        return organizar_posiciones_modelo(modelo, preservar_posicion_relativa=preservar)
 
     def crear_desde_imagen(
         self,
