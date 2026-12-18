@@ -22,7 +22,14 @@ database_url = os.environ.get("DATABASE_URL", "")
 if not database_url.startswith(("postgres://", "postgresql://")):
     raise ImproperlyConfigured("Define DATABASE_URL con una conexión PostgreSQL.")
 
-DATABASES = {"default": dj_database_url.parse(database_url, conn_max_age=60)}
+_db_conn_max_age = int(os.environ.get("DJANGO_DB_CONN_MAX_AGE", "0"))
+DATABASES = {
+    "default": dj_database_url.parse(
+        database_url,
+        conn_max_age=_db_conn_max_age,
+        conn_health_checks=True,
+    )
+}
 DATABASES["default"].setdefault("OPTIONS", {}).setdefault("sslmode", "require")
 if DATABASES["default"]["OPTIONS"]["sslmode"] not in {"require", "verify-ca", "verify-full"}:
     raise ImproperlyConfigured("La conexión PostgreSQL debe usar TLS.")

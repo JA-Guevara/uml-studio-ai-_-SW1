@@ -25,7 +25,14 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 if os.environ.get("DATABASE_URL"):
-    DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URL"], conn_max_age=60)}
+    _db_conn_max_age = int(os.environ.get("DJANGO_DB_CONN_MAX_AGE", "0"))
+    DATABASES = {
+        "default": dj_database_url.parse(
+            os.environ["DATABASE_URL"],
+            conn_max_age=_db_conn_max_age,
+            conn_health_checks=True,
+        )
+    }
 else:
     DATABASES = {
         "default": {
